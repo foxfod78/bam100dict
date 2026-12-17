@@ -1,0 +1,457 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ContentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CategoryTargetType {
+  TERM
+  ARTICLE
+  QNA
+}
+
+enum XpActionType {
+  TERM_APPROVED
+  ARTICLE_APPROVED
+  REVISION_APPROVED
+  COMMENT_CREATED
+  COMMENT_LIKED
+  TERM_LIKED
+  ANSWER_CREATED
+  ANSWER_LIKED
+  ANSWER_ACCEPTED
+  QUIZ_COMPLETED
+}
+
+enum ReportTargetType {
+  TERM
+  COMMENT
+  ARTICLE
+  QUESTION
+  ANSWER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum PolicyType {
+  TERMS
+  PRIVACY
+}
+
+enum PolicyStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+}
+
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  passwordHash      String     @map("password_hash")
+  nickname          String     @unique
+  role              Role       @default(USER)
+  status            UserStatus @default(ACTIVE)
+  isAdultVerified   Boolean    @default(false) @map("is_adult_verified")
+  xp                Int        @default(0)
+  level             Int        @default(1)
+  approvedTermCount Int        @default(0) @map("approved_term_count")
+  titleName         String     @default("호기심 새싹") @map("title_name")
+  agreedTermsVersion   String? @map("agreed_terms_version")
+  agreedPrivacyVersion String? @map("agreed_privacy_version")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  authoredTerms    Term[]             @relation("TermAuthor")
+  reviewedTerms    Term[]             @relation("TermReviewer")
+  revisions        TermRevision[]     @relation("RevisionProposer")
+  reviewedRevs     TermRevision[]     @relation("RevisionReviewer")
+  termLikes        TermLike[]
+  comments         Comment[]
+  commentLikes     CommentLike[]
+  xpLogs           XpLog[]
+  searchLogs       SearchLog[]
+  articles         KnowledgeArticle[] @relation("ArticleAuthor")
+  reviewedArticles KnowledgeArticle[] @relation("ArticleReviewer")
+  questions        Question[]
+  answers          Answer[]
+  answerLikes      AnswerLike[]
+  quizAttempts     QuizAttempt[]
+  notices          Notice[]
+  reports          Report[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String             @id @default(cuid())
+  targetType  CategoryTargetType @map("target_type")
+  name        String
+  slug        String
+  description String?
+  sortOrder   Int                @default(0) @map("sort_order")
+  isActive    Boolean            @default(true) @map("is_active")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  terms     Term[]
+  articles  KnowledgeArticle[]
+  questions Question[]
+
+  @@unique([targetType, slug])
+  @@index([targetType, sortOrder])
+  @@map("categories")
+}
+
+model Term {
+  id           String        @id @default(cuid())
+  word         String
+  categoryId   String        @map("category_id")
+  summary      String
+  description  String
+  example      String?
+  status       ContentStatus @default(PENDING)
+  rejectReason String?       @map("reject_reason")
+  authorId     String        @map("author_id")
+  reviewerId   String?       @map("reviewer_id")
+  likeCount    Int           @default(0) @map("like_count")
+  viewCount    Int           @default(0) @map("view_count")
+  approvedAt   DateTime?     @map("approved_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  category   Category       @relation(fields: [categoryId], references: [id])
+  author     User           @relation("TermAuthor", fields: [authorId], references: [id])
+  reviewer   User?          @relation("TermReviewer", fields: [reviewerId], references: [id])
+  revisions  TermRevision[]
+  likes      TermLike[]
+  comments   Comment[]
+  likeEvents LikeEvent[]
+  viewEvents ViewEvent[]
+  searchLogs SearchLog[]
+  quizzes    Quiz[]
+
+  @@index([status, createdAt])
+  @@index([categoryId, status])
+  @@index([authorId, status])
+  @@map("terms")
+}
+
+model TermRevision {
+  id                  String        @id @default(cuid())
+  termId              String        @map("term_id")
+  proposerId          String        @map("proposer_id")
+  proposedSummary     String        @map("proposed_summary")
+  proposedDescription String        @map("proposed_description")
+  reason              String?
+  status              ContentStatus @default(PENDING)
+  rejectReason        String?       @map("reject_reason")
+  reviewerId          String?       @map("reviewer_id")
+  reviewedAt          DateTime?     @map("reviewed_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+
+  term     Term  @relation(fields: [termId], references: [id], onDelete: Cascade)
+  proposer User  @relation("RevisionProposer", fields: [proposerId], references: [id])
+  reviewer User? @relation("RevisionReviewer", fields: [reviewerId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("term_revisions")
+}
+
+model TermLike {
+  userId    String   @map("user_id")
+  termId    String   @map("term_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([userId, termId])
+  @@map("term_likes")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  termId    String   @map("term_id")
+  userId    String   @map("user_id")
+  content   String
+  likeCount Int      @default(0) @map("like_count")
+  isBlinded Boolean  @default(false) @map("is_blinded")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  term  Term          @relation(fields: [termId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  likes CommentLike[]
+
+  @@index([termId, createdAt])
+  @@map("comments")
+}
+
+model CommentLike {
+  userId    String   @map("user_id")
+  commentId String   @map("comment_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@map("comment_likes")
+}
+
+model XpLog {
+  id         String       @id @default(cuid())
+  userId     String       @map("user_id")
+  actionType XpActionType @map("action_type")
+  amount     Int
+  refId      String?      @map("ref_id")
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("xp_logs")
+}
+
+model SearchLog {
+  id        String   @id @default(cuid())
+  keyword   String
+  termId    String?  @map("term_id")
+  userId    String?  @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  term Term? @relation(fields: [termId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt, keyword])
+  @@map("search_logs")
+}
+
+model LikeEvent {
+  id        String   @id @default(cuid())
+  termId    String   @map("term_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt, termId])
+  @@map("like_events")
+}
+
+model ViewEvent {
+  id        String   @id @default(cuid())
+  termId    String   @map("term_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt, termId])
+  @@map("view_events")
+}
+
+model KnowledgeArticle {
+  id           String        @id @default(cuid())
+  title        String
+  categoryId   String        @map("category_id")
+  summary      String
+  content      String
+  status       ContentStatus @default(PENDING)
+  rejectReason String?       @map("reject_reason")
+  authorId     String        @map("author_id")
+  reviewerId   String?       @map("reviewer_id")
+  likeCount    Int           @default(0) @map("like_count")
+  viewCount    Int           @default(0) @map("view_count")
+  approvedAt   DateTime?     @map("approved_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  category Category @relation(fields: [categoryId], references: [id])
+  author   User     @relation("ArticleAuthor", fields: [authorId], references: [id])
+  reviewer User?    @relation("ArticleReviewer", fields: [reviewerId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("knowledge_articles")
+}
+
+model Question {
+  id               String   @id @default(cuid())
+  title            String
+  content          String
+  categoryId       String   @map("category_id")
+  authorId         String   @map("author_id")
+  acceptedAnswerId String?  @map("accepted_answer_id")
+  isBlinded        Boolean  @default(false) @map("is_blinded")
+  likeCount        Int      @default(0) @map("like_count")
+  viewCount        Int      @default(0) @map("view_count")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  category Category @relation(fields: [categoryId], references: [id])
+  author   User     @relation(fields: [authorId], references: [id])
+  answers  Answer[]
+
+  @@index([categoryId, createdAt])
+  @@map("questions")
+}
+
+model Answer {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  authorId   String   @map("author_id")
+  content    String
+  likeCount  Int      @default(0) @map("like_count")
+  isAccepted Boolean  @default(false) @map("is_accepted")
+  isBlinded  Boolean  @default(false) @map("is_blinded")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  question Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User         @relation(fields: [authorId], references: [id])
+  likes    AnswerLike[]
+
+  @@index([questionId, createdAt])
+  @@map("answers")
+}
+
+model AnswerLike {
+  userId    String   @map("user_id")
+  answerId  String   @map("answer_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answer Answer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, answerId])
+  @@map("answer_likes")
+}
+
+model Quiz {
+  id          String   @id @default(cuid())
+  termId      String?  @map("term_id")
+  question    String
+  options     Json
+  answerIndex Int      @map("answer_index")
+  explanation String
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  term Term? @relation(fields: [termId], references: [id], onDelete: SetNull)
+
+  @@map("quizzes")
+}
+
+model QuizAttempt {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  score      Int
+  totalCount Int      @map("total_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_attempts")
+}
+
+model Notice {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  authorId  String   @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@map("notices")
+}
+
+model BannedWord {
+  id        String   @id @default(cuid())
+  word      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("banned_words")
+}
+
+model Report {
+  id         String           @id @default(cuid())
+  targetType ReportTargetType @map("target_type")
+  targetId   String           @map("target_id")
+  reporterId String           @map("reporter_id")
+  reason     String
+  status     ReportStatus     @default(PENDING)
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  reporter User @relation(fields: [reporterId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+model PolicyDocument {
+  id          String       @id @default(cuid())
+  type        PolicyType
+  version     String
+  title       String
+  content     String
+  status      PolicyStatus @default(DRAFT)
+  publishedAt DateTime?    @map("published_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  @@unique([type, version])
+  @@index([type, status, publishedAt])
+  @@map("policy_documents")
+}
+
+enum BannerSlotMode {
+  IMAGE_SLIDER
+  AD_CODE
+  HIDDEN
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  sortOrder Int      @default(0) @map("sort_order")
+  title     String?
+  imageUrl  String   @map("image_url")
+  linkUrl   String?  @map("link_url")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("banners")
+}
+
+model SiteConfig {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_configs")
+}

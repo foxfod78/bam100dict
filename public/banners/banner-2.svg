@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#4c1d95" />
+      <stop offset="100%" stop-color="#701a75" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="url(#bg2)" />
+  <circle cx="1020" cy="150" r="150" fill="#38bdf8" fill-opacity="0.12" />
+  <circle cx="1100" cy="240" r="90" fill="#f472b6" fill-opacity="0.15" />
+  <text x="68" y="102" fill="#c4b5fd" font-family="sans-serif" font-size="18" font-weight="700" letter-spacing="2">COMMUNITY &amp; LEVEL UP</text>
+  <text x="68" y="160" fill="#ffffff" font-family="sans-serif" font-size="40" font-weight="800">단어 등록하고 나만의 호칭을 모아보세요</text>
+  <text x="68" y="210" fill="#e4e4e7" font-family="sans-serif" font-size="20">용어 등록 · 댓글 · 좋아요로 경험치(XP)가 쌓이고 레벨이 올라갑니다</text>
+  <rect x="68" y="232" width="160" height="36" rx="18" fill="#7c3aed" />
+  <text x="148" y="256" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="14" font-weight="700">지금 회원가입 →</text>
+</svg>

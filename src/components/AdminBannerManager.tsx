@@ -1,0 +1,361 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2, Upload, Eye, EyeOff, Save, Code2, Image as ImageIcon } from "lucide-react";
+
+export interface AdminBannerItem {
+  id: string;
+  sortOrder: number;
+  title: string | null;
+  imageUrl: string;
+  linkUrl: string | null;
+  isActive: boolean;
+}
+
+export function AdminBannerManager({
+  initialBanners,
+  initialSlotMode,
+  initialAdCode,
+}: {
+  initialBanners: AdminBannerItem[];
+  initialSlotMode: string;
+  initialAdCode: string;
+}) {
+  const router = useRouter();
+  const [banners, setBanners] = useState<AdminBannerItem[]>(initialBanners);
+  const [slotMode, setSlotMode] = useState(initialSlotMode);
+  const [adCode, setAdCode] = useState(initialAdCode);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configMsg, setConfigMsg] = useState("");
+
+  const [sortOrder, setSortOrder] = useState(1);
+  const [title, setTitle] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function reloadBanners() {
+    const res = await fetch("/api/admin/banners");
+    if (res.ok) {
+      const data = await res.json();
+      setBanners(data.banners);
+      router.refresh();
+    }
+  }
+
+  async function handleSaveConfig() {
+    setSavingConfig(true);
+    setConfigMsg("");
+    try {
+      const res = await fetch("/api/admin/banners/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slotMode, adCode }),
+      });
+      if (res.ok) {
+        setConfigMsg("배너/광고 노출 설정이 저장되었습니다.");
+        router.refresh();
+      }
+    } finally {
+      setSavingConfig(false);
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "업로드에 실패했습니다.");
+        return;
+      }
+      setImageUrl(data.url);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleCreateBanner(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/banners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sortOrder,
+          title,
+          imageUrl,
+          linkUrl,
+          isActive: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "배너 등록에 실패했습니다.");
+        return;
+      }
+      setTitle("");
+      setImageUrl("");
+      setLinkUrl("");
+      setSortOrder((prev) => prev + 1);
+      await reloadBanners();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleActive(item: AdminBannerItem) {
+    await fetch(`/api/admin/banners/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !item.isActive }),
+    });
+    await reloadBanners();
+  }
+
+  async function handleUpdateOrder(item: AdminBannerItem, newOrder: number) {
+    await fetch(`/api/admin/banners/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sortOrder: newOrder }),
+    });
+    await reloadBanners();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm("이 배너를 삭제하시겠습니까?")) return;
+    await fetch(`/api/admin/banners/${id}`, { method: "DELETE" });
+    await reloadBanners();
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold text-white">상단 배너 · 광고 관리</h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          상단 GNB와 공지사항 사이의 배너 영역을 이미지 슬라이드로 쓰거나, Google AD 등 광고 코드로 전환할 수 있습니다.
+        </p>
+      </div>
+
+      {/* 1. 슬롯 모드 및 광고 코드 설정 */}
+      <section className="rounded-3xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
+        <h2 className="flex items-center gap-2 text-base font-bold text-white">
+          <Code2 className="h-4 w-4 text-rose-400" />
+          배너 영역 표시 방식 (이미지 슬라이드 vs Google AD / 광고)
+        </h2>
+
+        <div className="flex flex-wrap gap-2">
+          {[
+            { value: "IMAGE_SLIDER", label: "이미지 슬라이드 배너" },
+            { value: "AD_CODE", label: "Google AD / 커스텀 광고 코드" },
+            { value: "HIDDEN", label: "영역 숨김" },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setSlotMode(opt.value)}
+              className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                slotMode === opt.value
+                  ? "bg-rose-600 text-white"
+                  : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {slotMode === "AD_CODE" && (
+          <div>
+            <label className="mb-1.5 block text-xs text-zinc-400">
+              Google AdSense 또는 광고 HTML/Script 스니펫
+            </label>
+            <textarea
+              rows={5}
+              value={adCode}
+              onChange={(e) => setAdCode(e.target.value)}
+              placeholder={'<ins class="adsbygoogle" ...></ins>\n<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>'}
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 font-mono text-xs text-zinc-200 outline-none focus:border-rose-500"
+            />
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3">
+          {configMsg ? <span className="text-xs text-emerald-400">{configMsg}</span> : <span />}
+          <button
+            type="button"
+            disabled={savingConfig}
+            onClick={handleSaveConfig}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {savingConfig ? "저장 중..." : "표시 설정 저장"}
+          </button>
+        </div>
+      </section>
+
+      {/* 2. 이미지 배너 등록 */}
+      <section className="rounded-3xl border border-zinc-800 bg-zinc-900/50 p-6">
+        <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-white">
+          <Plus className="h-4 w-4 text-rose-400" />
+          슬라이드 이미지 배너 등록
+        </h2>
+
+        <form onSubmit={handleCreateBanner} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">노출 순서 *</label>
+              <input
+                type="number"
+                required
+                min={0}
+                value={sortOrder}
+                onChange={(e) => setSortOrder(Number(e.target.value))}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="mb-1 block text-xs text-zinc-400">배너 설명 (선택)</label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="예: 신규 회원 이벤트 배너"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">이미지 URL 또는 파일 업로드 *</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://... 또는 /banners/banner-1.svg"
+                  className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploading ? "업로드중" : "업로드"}
+                  <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">클릭 시 이동할 URL (선택)</label>
+              <input
+                type="text"
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                placeholder="예: /register 또는 https://example.com"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500"
+              />
+            </div>
+          </div>
+
+          {error && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-300">{error}</p>}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              {submitting ? "등록 중..." : "배너 등록"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 3. 등록된 배너 목록 */}
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-white">등록된 이미지 배너 ({banners.length})</h2>
+        <div className="space-y-3">
+          {banners.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-center gap-4">
+                <img
+                  src={item.imageUrl}
+                  alt={item.title ?? "배너"}
+                  className="h-16 w-40 rounded-xl border border-zinc-800 object-cover"
+                />
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-white">{item.title || "(제목 없음)"}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        item.isActive
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-zinc-700/40 text-zinc-400"
+                      }`}
+                    >
+                      {item.isActive ? "노출 중" : "숨김"}
+                    </span>
+                  </div>
+                  <p className="text-zinc-400">이미지: {item.imageUrl}</p>
+                  <p className="text-zinc-500">이동 URL: {item.linkUrl || "-"}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-zinc-400">
+                  순서
+                  <input
+                    type="number"
+                    defaultValue={item.sortOrder}
+                    onBlur={(e) => {
+                      const val = Number(e.target.value);
+                      if (val !== item.sortOrder) handleUpdateOrder(item, val);
+                    }}
+                    className="w-16 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1 text-xs text-white"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleActive(item)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+                >
+                  {item.isActive ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {item.isActive ? "숨기기" : "노출"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDelete(item.id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-rose-500/40 hover:text-rose-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  삭제
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
