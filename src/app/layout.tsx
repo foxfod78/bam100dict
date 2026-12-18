@@ -5,8 +5,7 @@ import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://bam100-cxfpf0h0fwgcbxbd.koreasouth-01.azurewebsites.net";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
