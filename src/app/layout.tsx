@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
@@ -19,6 +20,17 @@ export default async function RootLayout({
   return (
     <html lang="ko">
       <body className="min-h-screen bg-[#0b0c10] text-zinc-100 antialiased">
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-55HDJN6P"
+          strategy="afterInteractive"
+        />
+        <Script id="ga4-gtag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
         <AdultGateModal initiallyVerified={gatePassed} />
         <Navbar user={user} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
