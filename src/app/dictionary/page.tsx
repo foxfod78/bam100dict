@@ -1,9 +1,26 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { Search, Heart, MessageCircle, Eye, BookPlus } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "용어 사전",
+  description: "카테고리별 성인 용어와 은어·신조어를 한눈에 검색해 보세요.",
+  openGraph: {
+    title: "용어 사전 | 밤의 백과",
+    description: "카테고리별 성인 용어와 은어·신조어를 한눈에 검색해 보세요.",
+    images: ["/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "용어 사전 | 밤의 백과",
+    description: "카테고리별 성인 용어와 은어·신조어를 한눈에 검색해 보세요.",
+    images: ["/twitter-card.png"],
+  },
+};
 
 interface DictionaryProps {
   searchParams: Promise<{ q?: string; category?: string }>;

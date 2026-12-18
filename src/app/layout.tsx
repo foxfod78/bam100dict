@@ -5,9 +5,39 @@ import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://bam100-cxfpf0h0fwgcbxbd.koreasouth-01.azurewebsites.net";
+
 export const metadata: Metadata = {
-  title: "밤의 백과 - 성인 용어 · 지식 오픈 사전",
-  description: "궁금하지만 물어보기 어려웠던 성인 용어와 지식을 쉽고 친근하게 찾아보는 참여형 오픈 지식사전",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "밤의 백과 - 성인 용어 · 지식 오픈 사전",
+    template: "%s | 밤의 백과",
+  },
+  description:
+    "궁금하지만 물어보기 어려웠던 성인 용어, 성인용품, 성인 문화 지식을 쉽고 친근하게 찾아보고 함께 나누는 19+ 오픈 백과입니다.",
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    siteName: "밤의 백과",
+    title: "밤의 백과 - 쉽게 찾고 편하게 묻는 19+ 성인 오픈 지식사전",
+    description:
+      "궁금했지만 물어보기 어려웠던 성인 용어, 성인용품, 성인 문화 지식을 쉽고 친근하게 찾아보고 함께 나누는 오픈 백과입니다.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "밤의 백과 - 쉽게 찾고 편하게 묻는 성인 오픈 지식사전",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "밤의 백과 · 19+ 성인 오픈 지식사전",
+    description: "100+ 검수된 성인 용어 & 지식 가이드. 궁금했던 성인 용어를 쉽고 편하게 찾아보세요.",
+    images: ["/twitter-card.png"],
+  },
 };
 
 export default async function RootLayout({

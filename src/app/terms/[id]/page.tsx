@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -5,6 +6,35 @@ import { ArrowLeft, Heart, Eye, MessageCircle, Quote } from "lucide-react";
 
 interface TermDetailProps {
   params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: TermDetailProps): Promise<Metadata> {
+  const { id } = await params;
+  const term = await prisma.term.findUnique({
+    where: { id },
+    select: { word: true, summary: true, status: true },
+  });
+
+  if (!term || term.status !== "APPROVED") {
+    return { title: "용어를 찾을 수 없습니다" };
+  }
+
+  const title = `${term.word} 뜻 · 의미`;
+  return {
+    title,
+    description: term.summary,
+    openGraph: {
+      title: `${title} | 밤의 백과`,
+      description: term.summary,
+      images: ["/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | 밤의 백과`,
+      description: term.summary,
+      images: ["/twitter-card.png"],
+    },
+  };
 }
 
 export default async function TermDetailPage({ params }: TermDetailProps) {

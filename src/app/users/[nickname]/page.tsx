@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,37 @@ import { ArrowLeft, Award, BookOpen, Heart } from "lucide-react";
 
 interface UserProfileProps {
   params: Promise<{ nickname: string }>;
+}
+
+export async function generateMetadata({ params }: UserProfileProps): Promise<Metadata> {
+  const { nickname: rawNickname } = await params;
+  const nickname = decodeURIComponent(rawNickname);
+  const user = await prisma.user.findUnique({
+    where: { nickname },
+    select: { nickname: true, level: true, titleName: true, approvedTermCount: true },
+  });
+
+  if (!user) {
+    return { title: "회원을 찾을 수 없습니다" };
+  }
+
+  const title = `${user.nickname} (Lv.${user.level} · ${user.titleName})님의 등록 단어`;
+  const description = `${user.nickname}님이 밤의 백과에 등록한 승인 단어 ${user.approvedTermCount}개를 확인해 보세요.`;
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} | 밤의 백과`,
+      description,
+      images: ["/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | 밤의 백과`,
+      description,
+      images: ["/twitter-card.png"],
+    },
+  };
 }
 
 export default async function UserProfilePage({ params }: UserProfileProps) {
