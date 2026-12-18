@@ -5,6 +5,7 @@ import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
 import { PwaRegister } from "@/components/PwaRegister";
+import { VisitTracker } from "@/components/VisitTracker";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
 
@@ -89,6 +90,7 @@ export default async function RootLayout({
         </Script>
         <AdultGateModal initiallyVerified={gatePassed} />
         <PwaRegister />
+        <VisitTracker />
         <Navbar user={user} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
         <footer className="mt-16 border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">

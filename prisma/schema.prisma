@@ -455,3 +455,11 @@ model SiteConfig {
 
   @@map("site_configs")
 }
+
+model DailyVisitStat {
+  dateKey   String   @id @map("date_key")
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("daily_visit_stats")
+}
