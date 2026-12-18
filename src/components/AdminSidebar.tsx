@@ -1,0 +1,158 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Users,
+  BookOpen,
+  CheckSquare,
+  MessageSquare,
+  FileText,
+  Image as ImageIcon,
+  ShieldCheck,
+  Menu,
+  X,
+} from "lucide-react";
+
+export function AdminSidebar({ pendingApprovals }: { pendingApprovals: number }) {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navContent = (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2 px-3 pt-1">
+        <ShieldCheck className="h-5 w-5 text-amber-400" />
+        <span className="text-sm font-bold text-white">관리자 센터</span>
+      </div>
+
+      <nav className="space-y-5 text-xs">
+        <div>
+          <Link
+            href="/admin/users"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/users")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            회원관리
+          </Link>
+        </div>
+
+        <div className="space-y-1">
+          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            사전관리
+          </div>
+          <Link
+            href="/admin/terms"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/terms")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            단어 관리 · CSV 등록
+          </Link>
+          <Link
+            href="/admin/approvals"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center justify-between rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/approvals")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <CheckSquare className="h-4 w-4" />
+              승인 관리
+            </span>
+            {pendingApprovals > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                {pendingApprovals}
+              </span>
+            )}
+          </Link>
+        </div>
+
+        <div className="space-y-1">
+          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            커뮤니티 · 운영
+          </div>
+          <Link
+            href="/admin/comments"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/comments")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" />
+            댓글관리
+          </Link>
+          <Link
+            href="/admin/policies"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/policies")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            약관관리
+          </Link>
+          <Link
+            href="/admin/banners"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/banners")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <ImageIcon className="h-4 w-4" />
+            배너관리
+          </Link>
+        </div>
+      </nav>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Mobile toggle */}
+      <div className="mb-4 flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 lg:hidden">
+        <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <ShieldCheck className="h-4 w-4 text-amber-400" />
+          관리자 메뉴
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          className="rounded-lg border border-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-800"
+        >
+          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+        </button>
+      </div>
+
+      {mobileOpen && (
+        <div className="mb-6 rounded-2xl border border-zinc-800 bg-zinc-950 p-4 lg:hidden">
+          {navContent}
+        </div>
+      )}
+
+      {/* Desktop sidebar */}
+      <aside className="hidden w-60 shrink-0 lg:block">
+        <div className="sticky top-24 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+          {navContent}
+        </div>
+      </aside>
+    </>
+  );
+}

@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { AdminNav } from "@/components/AdminNav";
 import { AdminPolicyManager } from "@/components/AdminPolicyManager";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +21,5 @@ export default async function AdminPoliciesPage() {
     createdAt: r.createdAt.toISOString(),
   }));
 
-  return (
-    <div>
-      <AdminNav />
-      <AdminPolicyManager initialPolicies={initialPolicies} />
-    </div>
-  );
+  return <AdminPolicyManager initialPolicies={initialPolicies} />;
 }

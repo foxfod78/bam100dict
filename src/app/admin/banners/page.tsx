@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { AdminNav } from "@/components/AdminNav";
 import { AdminBannerManager } from "@/components/AdminBannerManager";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +21,10 @@ export default async function AdminBannersPage() {
   const configMap = new Map(configs.map((c) => [c.key, c.value]));
 
   return (
-    <div>
-      <AdminNav />
-      <AdminBannerManager
-        initialBanners={banners}
-        initialSlotMode={configMap.get("banner_slot_mode") ?? "IMAGE_SLIDER"}
-        initialAdCode={configMap.get("banner_ad_code") ?? ""}
-      />
-    </div>
+    <AdminBannerManager
+      initialBanners={banners}
+      initialSlotMode={configMap.get("banner_slot_mode") ?? "IMAGE_SLIDER"}
+      initialAdCode={configMap.get("banner_ad_code") ?? ""}
+    />
   );
 }
