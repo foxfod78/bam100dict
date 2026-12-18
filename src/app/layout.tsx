@@ -49,6 +49,13 @@ export default async function RootLayout({
 
   return (
     <html lang="ko">
+      <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5527663674205175"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-screen bg-[#0b0c10] text-zinc-100 antialiased">
         <Script
           src="https://www.googletagmanager.com/gtm.js?id=GTM-55HDJN6P"
