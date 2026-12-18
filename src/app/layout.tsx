@@ -1,11 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
+import { PwaRegister } from "@/components/PwaRegister";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
+
+export const viewport: Viewport = {
+  themeColor: "#0b0c10",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -38,6 +45,18 @@ export const metadata: Metadata = {
       "궁금했지만 물어보기 어려웠던 성인 용어, 성인용품, 성인 문화 지식을 쉽고 친근하게 찾아보고 함께 나누는 오픈 백과입니다.",
     images: ["/twitter-card.png"],
   },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "밤의 백과",
+  },
 };
 
 export default async function RootLayout({
@@ -69,6 +88,7 @@ export default async function RootLayout({
           `}
         </Script>
         <AdultGateModal initiallyVerified={gatePassed} />
+        <PwaRegister />
         <Navbar user={user} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
         <footer className="mt-16 border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">
