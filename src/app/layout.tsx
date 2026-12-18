@@ -34,8 +34,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "밤의 백과 · 19+ 성인 오픈 지식사전",
-    description: "100+ 검수된 성인 용어 & 지식 가이드. 궁금했던 성인 용어를 쉽고 편하게 찾아보세요.",
+    title: "밤의 백과 - 쉽게 찾고 편하게 묻는 19+ 성인 오픈 지식사전",
+    description:
+      "궁금했지만 물어보기 어려웠던 성인 용어, 성인용품, 성인 문화 지식을 쉽고 친근하게 찾아보고 함께 나누는 오픈 백과입니다.",
     images: ["/twitter-card.png"],
   },
 };
