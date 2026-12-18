@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://bam100.xyz/sitemap.xml
