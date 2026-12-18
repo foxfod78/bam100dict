@@ -11,7 +11,7 @@ export default async function AdminTermsPage() {
         category: { select: { id: true, name: true } },
         author: { select: { nickname: true } },
       },
-      take: 300,
+      take: 1000,
     }),
     prisma.category.findMany({
       where: { targetType: "TERM", isActive: true },

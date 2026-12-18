@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       category: { select: { id: true, name: true } },
       author: { select: { nickname: true } },
     },
-    take: 300,
+    take: 1000,
   });
 
   return NextResponse.json({ terms });

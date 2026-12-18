@@ -23,42 +23,51 @@ export const metadata: Metadata = {
 };
 
 interface DictionaryProps {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; page?: string }>;
 }
+
+const PAGE_SIZE = 60;
 
 export default async function DictionaryPage({ searchParams }: DictionaryProps) {
   const params = await searchParams;
   const q = (params.q ?? "").trim();
   const categorySlug = (params.category ?? "").trim();
+  const currentPage = Math.max(1, Number(params.page ?? "1") || 1);
 
-  const [categories, terms] = await Promise.all([
+  const termWhere = {
+    status: "APPROVED" as const,
+    ...(categorySlug ? { category: { slug: categorySlug, targetType: "TERM" as const } } : {}),
+    ...(q
+      ? {
+          OR: [
+            { word: { contains: q, mode: "insensitive" as const } },
+            { summary: { contains: q, mode: "insensitive" as const } },
+            { description: { contains: q, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+
+  const [categories, totalCount, terms] = await Promise.all([
     prisma.category.findMany({
       where: { targetType: "TERM", isActive: true },
       orderBy: { sortOrder: "asc" },
     }),
+    prisma.term.count({ where: termWhere }),
     prisma.term.findMany({
-      where: {
-        status: "APPROVED",
-        ...(categorySlug ? { category: { slug: categorySlug, targetType: "TERM" } } : {}),
-        ...(q
-          ? {
-              OR: [
-                { word: { contains: q, mode: "insensitive" } },
-                { summary: { contains: q, mode: "insensitive" } },
-                { description: { contains: q, mode: "insensitive" } },
-              ],
-            }
-          : {}),
-      },
+      where: termWhere,
       orderBy: [{ likeCount: "desc" }, { approvedAt: "desc" }],
       include: {
         category: { select: { name: true, slug: true } },
         author: { select: { nickname: true, level: true, titleName: true } },
         _count: { select: { comments: true } },
       },
-      take: 300,
+      skip: (currentPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
     }),
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   if (q.length >= 1) {
     const user = await getCurrentUser();
@@ -157,8 +166,13 @@ export default async function DictionaryPage({ searchParams }: DictionaryProps) 
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white">
             {q ? `'${q}' 검색 결과` : "전체 용어"}
-            <span className="ml-2 text-sm font-normal text-zinc-500">{terms.length}개</span>
+            <span className="ml-2 text-sm font-normal text-zinc-500">{totalCount.toLocaleString()}개</span>
           </h2>
+          {totalPages > 1 && (
+            <span className="text-xs text-zinc-400">
+              {currentPage} / {totalPages} 페이지
+            </span>
+          )}
         </div>
 
         {terms.length === 0 ? (
@@ -223,6 +237,52 @@ export default async function DictionaryPage({ searchParams }: DictionaryProps) 
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 pt-4">
+            {currentPage > 1 && (
+              <Link
+                href={`/dictionary?${new URLSearchParams({
+                  ...(q ? { q } : {}),
+                  ...(categorySlug ? { category: categorySlug } : {}),
+                  page: String(currentPage - 1),
+                }).toString()}`}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+              >
+                ← 이전
+              </Link>
+            )}
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              <Link
+                key={p}
+                href={`/dictionary?${new URLSearchParams({
+                  ...(q ? { q } : {}),
+                  ...(categorySlug ? { category: categorySlug } : {}),
+                  page: String(p),
+                }).toString()}`}
+                className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  p === currentPage
+                    ? "bg-rose-600 text-white"
+                    : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                }`}
+              >
+                {p}
+              </Link>
+            ))}
+            {currentPage < totalPages && (
+              <Link
+                href={`/dictionary?${new URLSearchParams({
+                  ...(q ? { q } : {}),
+                  ...(categorySlug ? { category: categorySlug } : {}),
+                  page: String(currentPage + 1),
+                }).toString()}`}
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+              >
+                다음 →
+              </Link>
+            )}
           </div>
         )}
       </section>
