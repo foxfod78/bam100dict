@@ -380,6 +380,7 @@ model Notice {
   title     String
   content   String
   isPinned  Boolean  @default(false) @map("is_pinned")
+  isVisible Boolean  @default(true) @map("is_visible")
   authorId  String   @map("author_id")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -387,6 +388,40 @@ model Notice {
   author User @relation(fields: [authorId], references: [id])
 
   @@map("notices")
+}
+
+model Faq {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  sortOrder Int      @default(0) @map("sort_order")
+  isVisible Boolean  @default(true) @map("is_visible")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isVisible, sortOrder])
+  @@map("faqs")
+}
+
+enum InquiryStatus {
+  PENDING
+  COMPLETED
+}
+
+model Inquiry {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  content   String
+  status    InquiryStatus @default(PENDING)
+  adminNote String?       @map("admin_note")
+  emailSent Boolean       @default(false) @map("email_sent")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("inquiries")
 }
 
 model BannedWord {

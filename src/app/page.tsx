@@ -34,7 +34,7 @@ export default async function HomePage() {
     topXpUsers,
   ] = await Promise.all([
     prisma.notice.findFirst({
-      where: { isPinned: true },
+      where: { isPinned: true, isVisible: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.banner.findMany({
@@ -135,13 +135,17 @@ export default async function HomePage() {
       <TopBannerSlot slotMode={slotMode} banners={banners} adCode={adCode} />
 
       {pinnedNotice && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-          <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <div>
-            <span className="font-semibold">[공지] {pinnedNotice.title}</span>
-            <p className="mt-0.5 text-xs text-amber-200/80">{pinnedNotice.content}</p>
+        <Link
+          href={`/support/notices/${pinnedNotice.id}`}
+          className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 transition hover:border-amber-500/45 hover:bg-amber-500/15"
+        >
+          <Megaphone className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">[공지] {pinnedNotice.title}</div>
+            <p className="truncate text-xs text-amber-200/80">{pinnedNotice.content}</p>
           </div>
-        </div>
+          <span className="shrink-0 text-xs font-medium text-amber-300">자세히 →</span>
+        </Link>
       )}
 
       <section className="rounded-3xl border border-zinc-800/80 bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 p-6 sm:p-10">

@@ -19,9 +19,10 @@ export default async function AdminLayout({
 
   const todayKey = getKstDateKey();
 
-  const [pendingTerms, pendingRevs, todayStat, totalAgg] = await Promise.all([
+  const [pendingTerms, pendingRevs, pendingInquiries, todayStat, totalAgg] = await Promise.all([
     prisma.term.count({ where: { status: "PENDING" } }),
     prisma.termRevision.count({ where: { status: "PENDING" } }),
+    prisma.inquiry.count({ where: { status: "PENDING" } }),
     prisma.dailyVisitStat.findUnique({ where: { dateKey: todayKey } }),
     prisma.dailyVisitStat.aggregate({ _sum: { count: true } }),
   ]);
@@ -31,7 +32,10 @@ export default async function AdminLayout({
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <AdminSidebar pendingApprovals={pendingTerms + pendingRevs} />
+      <AdminSidebar
+        pendingApprovals={pendingTerms + pendingRevs}
+        pendingInquiries={pendingInquiries}
+      />
       <div className="min-w-0 flex-1 space-y-6">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/50 px-5 py-4">

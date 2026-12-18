@@ -13,9 +13,18 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Megaphone,
+  HelpCircle,
+  Mail,
 } from "lucide-react";
 
-export function AdminSidebar({ pendingApprovals }: { pendingApprovals: number }) {
+export function AdminSidebar({
+  pendingApprovals,
+  pendingInquiries,
+}: {
+  pendingApprovals: number;
+  pendingInquiries: number;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -74,6 +83,55 @@ export function AdminSidebar({ pendingApprovals }: { pendingApprovals: number })
             {pendingApprovals > 0 && (
               <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
                 {pendingApprovals}
+              </span>
+            )}
+          </Link>
+        </div>
+
+        <div className="space-y-1">
+          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            고객센터 관리
+          </div>
+          <Link
+            href="/admin/notices"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/notices")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <Megaphone className="h-4 w-4" />
+            공지사항 관리
+          </Link>
+          <Link
+            href="/admin/faqs"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/faqs")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <HelpCircle className="h-4 w-4" />
+            FAQ 관리
+          </Link>
+          <Link
+            href="/admin/inquiries"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center justify-between rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/inquiries")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Mail className="h-4 w-4" />
+              문의 관리
+            </span>
+            {pendingInquiries > 0 && (
+              <span className="rounded-full bg-rose-500/25 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+                {pendingInquiries}
               </span>
             )}
           </Link>

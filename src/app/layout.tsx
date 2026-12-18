@@ -102,6 +102,10 @@ export default async function RootLayout({
             <a href="/policies/privacy" className="hover:text-rose-300">
               개인정보처리방침
             </a>
+            <span>·</span>
+            <a href="/support" className="hover:text-rose-300">
+              고객센터
+            </a>
           </div>
           <p>밤의 백과 · 만 19세 이상 이용 가능 · 본 서비스의 정보는 참고용이며 의학적·법률적 조언을 대신하지 않습니다.</p>
         </footer>

@@ -298,6 +298,35 @@ async function main() {
     create: { key: "banner_ad_code", value: "" },
   });
 
+  const faqCount = await prisma.faq.count();
+  if (faqCount === 0) {
+    await prisma.faq.createMany({
+      data: [
+        {
+          question: "용어를 새로 등록하면 바로 사전에 올라가나요?",
+          answer:
+            "회원이 등록한 용어는 불법·홍보성·음란물 여부를 확인하는 관리자 검토를 거친 뒤 승인되면 사전에 정식 등록됩니다. 승인 시 +50 XP와 레벨이 자동으로 올라갑니다.",
+          sortOrder: 1,
+          isVisible: true,
+        },
+        {
+          question: "경험치(XP)와 호칭은 어떻게 올릴 수 있나요?",
+          answer:
+            "신규 용어 등록 승인(+50 XP), 설명 수정 승인(+30 XP), 댓글 작성(+5 XP), 댓글/단어 좋아요 받음(+5~10 XP) 등으로 경험치를 쌓으면 호칭과 레벨이 자동으로 승급됩니다.",
+          sortOrder: 2,
+          isVisible: true,
+        },
+        {
+          question: "제휴나 광고, 오류 제보는 어디로 문의하나요?",
+          answer:
+            "고객센터 > 문의하기 메뉴를 통해 접수하시면 관리자 확인 및 biz@bam100.xyz 로 전달되어 빠르게 답변드립니다.",
+          sortOrder: 3,
+          isVisible: true,
+        },
+      ],
+    });
+  }
+
   console.log("Seed completed successfully.");
 }
 

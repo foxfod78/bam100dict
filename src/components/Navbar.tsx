@@ -53,6 +53,9 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               <Sparkles className="h-3.5 w-3.5" />
               퀴즈 · 랭킹
             </span>
+            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
+              고객센터
+            </Link>
           </nav>
         </div>
 
@@ -137,6 +140,13 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               className="rounded-lg px-3 py-2 text-rose-300 hover:bg-zinc-900"
             >
               사전 추가
+            </Link>
+            <Link
+              href="/support"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-lg px-3 py-2 text-zinc-200 hover:bg-zinc-900"
+            >
+              고객센터
             </Link>
             {user?.role === "ADMIN" && (
               <Link
