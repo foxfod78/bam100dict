@@ -56,7 +56,7 @@ export default async function DictionaryPage({ searchParams }: DictionaryProps) 
         author: { select: { nickname: true, level: true, titleName: true } },
         _count: { select: { comments: true } },
       },
-      take: 150,
+      take: 300,
     }),
   ]);
 
