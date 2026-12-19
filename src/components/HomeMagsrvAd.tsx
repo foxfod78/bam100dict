@@ -9,21 +9,33 @@ declare global {
   }
 }
 
-export function HomeMagsrvAd() {
+export function MagsrvAdSlot({
+  insClass,
+  zoneId,
+  className = "",
+}: {
+  insClass: string;
+  zoneId: string;
+  className?: string;
+}) {
   useEffect(() => {
     window.AdProvider = window.AdProvider || [];
     window.AdProvider.push({ serve: {} });
   }, []);
 
   return (
-    <div className="flex justify-center overflow-hidden">
+    <div className={`flex justify-center overflow-hidden ${className}`}>
       <Script
         async
         type="application/javascript"
         src="https://a.magsrv.com/ad-provider.js"
         strategy="afterInteractive"
       />
-      <ins className="eas6a97888e20" data-zoneid="6141930" />
+      <ins className={insClass} data-zoneid={zoneId} />
     </div>
   );
+}
+
+export function HomeMagsrvAd() {
+  return <MagsrvAdSlot insClass="eas6a97888e20" zoneId="6141930" />;
 }
