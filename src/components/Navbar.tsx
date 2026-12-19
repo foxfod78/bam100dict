@@ -40,8 +40,8 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             <Link href="/dictionary" className="text-zinc-100 transition hover:text-rose-400">
               용어 사전
             </Link>
-            <Link href="/terms/new" className="text-zinc-300 transition hover:text-rose-400">
-              사전 추가
+            <Link href="/stories" className="text-zinc-200 transition hover:text-rose-400">
+              밤의 이야기
             </Link>
             <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 2 예정">
               지식 가이드
@@ -135,11 +135,11 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               용어 사전
             </Link>
             <Link
-              href="/terms/new"
+              href="/stories"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 text-rose-300 hover:bg-zinc-900"
             >
-              사전 추가
+              밤의 이야기
             </Link>
             <Link
               href="/support"

@@ -101,6 +101,10 @@ model User {
   quizAttempts     QuizAttempt[]
   notices          Notice[]
   reports          Report[]
+  storyPosts       StoryPost[]
+  storyComments    StoryComment[]
+  storyPostLikes   StoryPostLike[]
+  storyCommentLikes StoryCommentLike[]
 
   @@map("users")
 }
@@ -497,4 +501,80 @@ model DailyVisitStat {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("daily_visit_stats")
+}
+
+model StoryPost {
+  id                String   @id @default(cuid())
+  seqNo             Int      @unique @default(autoincrement()) @map("seq_no")
+  title             String
+  content           String
+  imageUrl          String?  @map("image_url")
+  authorId          String?  @map("author_id")
+  guestPasswordHash String?  @map("guest_password_hash")
+  isPinned          Boolean  @default(false) @map("is_pinned")
+  isVisible         Boolean  @default(true) @map("is_visible")
+  likeCount         Int      @default(0) @map("like_count")
+  viewCount         Int      @default(0) @map("view_count")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  author   User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  comments StoryComment[]
+  likes    StoryPostLike[]
+
+  @@index([isVisible, isPinned, createdAt])
+  @@map("story_posts")
+}
+
+model StoryPostLike {
+  id         String   @id @default(cuid())
+  postId     String   @map("post_id")
+  userId     String?  @map("user_id")
+  visitorKey String?  @map("visitor_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  post StoryPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@unique([postId, visitorKey])
+  @@map("story_post_likes")
+}
+
+model StoryComment {
+  id                String   @id @default(cuid())
+  postId            String   @map("post_id")
+  parentId          String?  @map("parent_id")
+  authorId          String?  @map("author_id")
+  guestPasswordHash String?  @map("guest_password_hash")
+  content           String
+  likeCount         Int      @default(0) @map("like_count")
+  isVisible         Boolean  @default(true) @map("is_visible")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  post    StoryPost          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent  StoryComment?      @relation("StoryCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies StoryComment[]     @relation("StoryCommentReplies")
+  author  User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  likes   StoryCommentLike[]
+
+  @@index([postId, createdAt])
+  @@index([parentId, createdAt])
+  @@map("story_comments")
+}
+
+model StoryCommentLike {
+  id         String   @id @default(cuid())
+  commentId  String   @map("comment_id")
+  userId     String?  @map("user_id")
+  visitorKey String?  @map("visitor_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  comment StoryComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@unique([commentId, visitorKey])
+  @@map("story_comment_likes")
 }

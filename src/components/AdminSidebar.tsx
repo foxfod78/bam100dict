@@ -16,6 +16,7 @@ import {
   Megaphone,
   HelpCircle,
   Mail,
+  MessageCircle,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -142,6 +143,18 @@ export function AdminSidebar({
             커뮤니티 · 운영
           </div>
           <Link
+            href="/admin/stories"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/stories")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <MessageCircle className="h-4 w-4" />
+            밤의 이야기 관리
+          </Link>
+          <Link
             href="/admin/comments"
             onClick={() => setMobileOpen(false)}
             className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
@@ -153,6 +166,22 @@ export function AdminSidebar({
             <MessageSquare className="h-4 w-4" />
             댓글관리
           </Link>
+          <div className="ml-6 space-y-0.5 border-l border-zinc-800 pl-3">
+            <Link
+              href="/admin/comments?tab=terms"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+            >
+              용어 사전 댓글
+            </Link>
+            <Link
+              href="/admin/comments?tab=stories"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+            >
+              밤의 이야기 댓글
+            </Link>
+          </div>
           <Link
             href="/admin/policies"
             onClick={() => setMobileOpen(false)}
