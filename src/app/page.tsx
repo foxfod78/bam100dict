@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { TopBannerSlot } from "@/components/TopBannerSlot";
 import { RecentTermsSection } from "@/components/RecentTermsSection";
+import { HomeMagsrvAd } from "@/components/HomeMagsrvAd";
 import { HotRankingsSection, RankTermItem } from "@/components/HotRankingsSection";
 import { getTitleByXp } from "@/lib/gamification";
 import { Search, Megaphone, Sparkles, Trophy } from "lucide-react";
@@ -184,6 +185,8 @@ export default async function HomePage() {
       </section>
 
       <RecentTermsSection terms={recentTerms} />
+
+      <HomeMagsrvAd />
 
       <HotRankingsSection
         calculatedAtLabel={formatKstDateTime(now)}
