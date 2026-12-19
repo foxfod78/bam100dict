@@ -21,9 +21,22 @@ export async function generateMetadata({
   if (!post || !post.isVisible) {
     return { title: "밤의 이야기" };
   }
+  const desc = post.content.replace(/\s+/g, " ").trim().slice(0, 140);
   return {
     title: `${post.title} | 밤의 이야기`,
-    description: post.content.slice(0, 120),
+    description: desc,
+    alternates: { canonical: `/stories/${id}` },
+    openGraph: {
+      title: `${post.title} | 밤의 이야기 - 밤의 백과`,
+      description: desc,
+      url: `/stories/${id}`,
+      type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${post.title} | 밤의 이야기`,
+      description: desc,
+    },
   };
 }
 

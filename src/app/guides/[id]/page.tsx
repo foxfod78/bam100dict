@@ -19,9 +19,22 @@ export async function generateMetadata({
   if (!post || !post.isVisible) {
     return { title: "지식 가이드" };
   }
+  const desc = post.content.replace(/\s+/g, " ").trim().slice(0, 140);
   return {
     title: `${post.title} | 지식 가이드`,
-    description: post.content.slice(0, 120),
+    description: desc,
+    alternates: { canonical: `/guides/${id}` },
+    openGraph: {
+      title: `${post.title} | 지식 가이드 - 밤의 백과`,
+      description: desc,
+      url: `/guides/${id}`,
+      type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${post.title} | 지식 가이드`,
+      description: desc,
+    },
   };
 }
 

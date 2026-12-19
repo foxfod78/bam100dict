@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { TopBannerSlot } from "@/components/TopBannerSlot";
 import { RecentTermsSection } from "@/components/RecentTermsSection";
 import { HomeMagsrvAd } from "@/components/HomeMagsrvAd";
-import { HotRankingsSection, RankTermItem } from "@/components/HotRankingsSection";
+import { HotRankingsSection, BoardRankSet, RankItem } from "@/components/HotRankingsSection";
 import { getTitleByXp } from "@/lib/gamification";
 import { Search, Megaphone, Sparkles, Trophy } from "lucide-react";
 
@@ -33,6 +33,8 @@ export default async function HomePage() {
     recentLikeEvents,
     recentComments,
     topXpUsers,
+    visibleStories,
+    visibleGuides,
   ] = await Promise.all([
     prisma.notice.findFirst({
       where: { isPinned: true, isVisible: true },
@@ -93,6 +95,32 @@ export default async function HomePage() {
       },
       take: 10,
     }),
+    prisma.storyPost.findMany({
+      where: { isVisible: true },
+      select: {
+        id: true,
+        title: true,
+        viewCount: true,
+        likeCount: true,
+        createdAt: true,
+        _count: { select: { comments: { where: { isVisible: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.guidePost.findMany({
+      where: { isVisible: true },
+      select: {
+        id: true,
+        title: true,
+        viewCount: true,
+        likeCount: true,
+        createdAt: true,
+        _count: { select: { comments: { where: { isVisible: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
   ]);
 
   const bannerConfigMap = new Map(bannerConfigs.map((c) => [c.key, c.value]));
@@ -114,22 +142,50 @@ export default async function HomePage() {
   const likeEventMap = new Map(recentLikeEvents.map((e) => [e.termId, e._count.termId]));
   const commentEventMap = new Map(recentComments.map((e) => [e.termId, e._count.termId]));
 
-  const buildTop10 = (
+  const buildTermTop10 = (
     scoreFn: (t: (typeof allApprovedTerms)[number]) => number
-  ): RankTermItem[] =>
+  ): RankItem[] =>
     [...allApprovedTerms]
       .map((t) => ({
         id: t.id,
-        word: t.word,
-        categoryName: t.category.name,
+        title: t.word,
         score: scoreFn(t),
       }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 10);
 
-  const viewTop10 = buildTop10((t) => viewEventMap.get(t.id) ?? t.viewCount);
-  const likeTop10 = buildTop10((t) => likeEventMap.get(t.id) ?? t.likeCount);
-  const commentTop10 = buildTop10((t) => commentEventMap.get(t.id) ?? t._count.comments);
+  const termsRankSet: BoardRankSet = {
+    viewTop10: buildTermTop10((t) => viewEventMap.get(t.id) ?? t.viewCount),
+    likeTop10: buildTermTop10((t) => likeEventMap.get(t.id) ?? t.likeCount),
+    commentTop10: buildTermTop10((t) => commentEventMap.get(t.id) ?? t._count.comments),
+  };
+
+  function buildBoardRankSet(
+    rows: Array<{
+      id: string;
+      title: string;
+      viewCount: number;
+      likeCount: number;
+      createdAt: Date;
+      _count: { comments: number };
+    }>
+  ): BoardRankSet {
+    const recent = rows.filter((r) => r.createdAt >= sevenDaysAgo);
+    const pool = recent.length > 0 ? recent : rows;
+    const rankBy = (fn: (r: (typeof rows)[number]) => number): RankItem[] =>
+      [...pool]
+        .map((r) => ({ id: r.id, title: r.title, score: fn(r) }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+    return {
+      viewTop10: rankBy((r) => r.viewCount),
+      likeTop10: rankBy((r) => r.likeCount),
+      commentTop10: rankBy((r) => r._count.comments),
+    };
+  }
+
+  const storiesRankSet = buildBoardRankSet(visibleStories);
+  const guidesRankSet = buildBoardRankSet(visibleGuides);
 
   return (
     <div className="space-y-10">
@@ -190,9 +246,9 @@ export default async function HomePage() {
 
       <HotRankingsSection
         calculatedAtLabel={formatKstDateTime(now)}
-        viewTop10={viewTop10}
-        likeTop10={likeTop10}
-        commentTop10={commentTop10}
+        terms={termsRankSet}
+        stories={storiesRankSet}
+        guides={guidesRankSet}
       />
 
       <section className="space-y-4">
