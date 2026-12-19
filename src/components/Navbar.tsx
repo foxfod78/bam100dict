@@ -43,9 +43,9 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             <Link href="/stories" className="text-zinc-200 transition hover:text-rose-400">
               밤의 이야기
             </Link>
-            <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 2 예정">
+            <Link href="/guides" className="text-zinc-200 transition hover:text-rose-400">
               지식 가이드
-            </span>
+            </Link>
             <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 2 예정">
               성인 지식인
             </span>
@@ -140,6 +140,13 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               className="rounded-lg px-3 py-2 text-rose-300 hover:bg-zinc-900"
             >
               밤의 이야기
+            </Link>
+            <Link
+              href="/guides"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-lg px-3 py-2 text-zinc-200 hover:bg-zinc-900"
+            >
+              지식 가이드
             </Link>
             <Link
               href="/support"

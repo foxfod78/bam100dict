@@ -1,0 +1,142 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { GuideDetailClient } from "@/components/GuideDetailClient";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const post = await prisma.guidePost.findUnique({
+    where: { id },
+    select: { title: true, content: true, isVisible: true },
+  });
+  if (!post || !post.isVisible) {
+    return { title: "지식 가이드" };
+  }
+  return {
+    title: `${post.title} | 지식 가이드`,
+    description: post.content.slice(0, 120),
+  };
+}
+
+export default async function GuideDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const user = await getCurrentUser();
+
+  const post = await prisma.guidePost.findUnique({
+    where: { id },
+    include: {
+      author: {
+        select: { id: true, nickname: true, level: true, titleName: true },
+      },
+      comments: {
+        where: { isVisible: true, parentId: null },
+        orderBy: { createdAt: "asc" },
+        include: {
+          author: {
+            select: { id: true, nickname: true, level: true, titleName: true },
+          },
+          replies: {
+            where: { isVisible: true },
+            orderBy: { createdAt: "asc" },
+            include: {
+              author: {
+                select: { id: true, nickname: true, level: true, titleName: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!post || (!post.isVisible && user?.role !== "ADMIN")) {
+    notFound();
+  }
+
+  await prisma.guidePost.update({
+    where: { id },
+    data: { viewCount: { increment: 1 } },
+  });
+
+  const allCommentIds = post.comments.flatMap((c) => [c.id, ...c.replies.map((r) => r.id)]);
+
+  let initialLiked = false;
+  let initialLikedCommentIds: string[] = [];
+
+  if (user) {
+    const [postLike, commentLikes] = await Promise.all([
+      prisma.guidePostLike.findUnique({
+        where: { postId_userId: { postId: id, userId: user.id } },
+      }),
+      allCommentIds.length
+        ? prisma.guideCommentLike.findMany({
+            where: { userId: user.id, commentId: { in: allCommentIds } },
+            select: { commentId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    initialLiked = Boolean(postLike);
+    initialLikedCommentIds = commentLikes.map((l) => l.commentId);
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <GuideDetailClient
+        initialPost={{
+          id: post.id,
+          seqNo: post.seqNo,
+          title: post.title,
+          content: post.content,
+          imageUrl: post.imageUrl,
+          isPinned: post.isPinned,
+          isVisible: post.isVisible,
+          likeCount: post.likeCount,
+          viewCount: post.viewCount + 1,
+          createdAt: post.createdAt.toISOString(),
+          updatedAt: post.updatedAt.toISOString(),
+          author: post.author,
+          comments: post.comments.map((c) => ({
+            id: c.id,
+            content: c.content,
+            likeCount: c.likeCount,
+            createdAt: c.createdAt.toISOString(),
+            updatedAt: c.updatedAt.toISOString(),
+            author: c.author,
+            replies: c.replies.map((r) => ({
+              id: r.id,
+              content: r.content,
+              likeCount: r.likeCount,
+              createdAt: r.createdAt.toISOString(),
+              updatedAt: r.updatedAt.toISOString(),
+              author: r.author,
+            })),
+          })),
+        }}
+        currentUser={
+          user
+            ? {
+                id: user.id,
+                nickname: user.nickname,
+                role: user.role,
+                level: user.level,
+                titleName: user.titleName,
+              }
+            : null
+        }
+        initialLiked={initialLiked}
+        initialLikedCommentIds={initialLikedCommentIds}
+      />
+    </div>
+  );
+}

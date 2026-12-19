@@ -9,9 +9,10 @@ export default async function AdminCommentsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const { tab } = await searchParams;
-  const initialTab = tab === "stories" ? "stories" : "terms";
+  const initialTab =
+    tab === "stories" ? "stories" : tab === "guides" ? "guides" : "terms";
 
-  const [comments, storyComments] = await Promise.all([
+  const [comments, storyComments, guideComments] = await Promise.all([
     prisma.comment.findMany({
       orderBy: { createdAt: "desc" },
       include: {
@@ -21,6 +22,14 @@ export default async function AdminCommentsPage({
       take: 200,
     }),
     prisma.storyComment.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        post: { select: { id: true, seqNo: true, title: true } },
+        author: { select: { nickname: true, level: true, titleName: true } },
+      },
+      take: 200,
+    }),
+    prisma.guideComment.findMany({
       orderBy: { createdAt: "desc" },
       include: {
         post: { select: { id: true, seqNo: true, title: true } },
@@ -38,6 +47,16 @@ export default async function AdminCommentsPage({
         createdAt: c.createdAt.toISOString(),
       }))}
       initialStoryComments={storyComments.map((c) => ({
+        id: c.id,
+        content: c.content,
+        likeCount: c.likeCount,
+        isVisible: c.isVisible,
+        parentId: c.parentId,
+        createdAt: c.createdAt.toISOString(),
+        post: c.post,
+        author: c.author,
+      }))}
+      initialGuideComments={guideComments.map((c) => ({
         id: c.id,
         content: c.content,
         likeCount: c.likeCount,

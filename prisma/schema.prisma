@@ -105,6 +105,10 @@ model User {
   storyComments    StoryComment[]
   storyPostLikes   StoryPostLike[]
   storyCommentLikes StoryCommentLike[]
+  guidePosts       GuidePost[]
+  guideComments    GuideComment[]
+  guidePostLikes   GuidePostLike[]
+  guideCommentLikes GuideCommentLike[]
 
   @@map("users")
 }
@@ -577,4 +581,74 @@ model StoryCommentLike {
   @@unique([commentId, userId])
   @@unique([commentId, visitorKey])
   @@map("story_comment_likes")
+}
+
+model GuidePost {
+  id        String   @id @default(cuid())
+  seqNo     Int      @unique @default(autoincrement()) @map("seq_no")
+  title     String
+  content   String
+  imageUrl  String?  @map("image_url")
+  authorId  String   @map("author_id")
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  isVisible Boolean  @default(true) @map("is_visible")
+  likeCount Int      @default(0) @map("like_count")
+  viewCount Int      @default(0) @map("view_count")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  author   User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments GuideComment[]
+  likes    GuidePostLike[]
+
+  @@index([isVisible, isPinned, createdAt])
+  @@map("guide_posts")
+}
+
+model GuidePostLike {
+  id        String   @id @default(cuid())
+  postId    String   @map("post_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post GuidePost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("guide_post_likes")
+}
+
+model GuideComment {
+  id        String   @id @default(cuid())
+  postId    String   @map("post_id")
+  parentId  String?  @map("parent_id")
+  authorId  String   @map("author_id")
+  content   String
+  likeCount Int      @default(0) @map("like_count")
+  isVisible Boolean  @default(true) @map("is_visible")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  post    GuidePost          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent  GuideComment?      @relation("GuideCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies GuideComment[]     @relation("GuideCommentReplies")
+  author  User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes   GuideCommentLike[]
+
+  @@index([postId, createdAt])
+  @@index([parentId, createdAt])
+  @@map("guide_comments")
+}
+
+model GuideCommentLike {
+  id        String   @id @default(cuid())
+  commentId String   @map("comment_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  comment GuideComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@map("guide_comment_likes")
 }

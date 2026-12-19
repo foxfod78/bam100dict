@@ -19,7 +19,8 @@ export async function POST(req: Request) {
     }
 
     const folderParam = formData.get("folder");
-    const folder = folderParam === "stories" ? "stories" : "banners";
+    const folder =
+      folderParam === "stories" ? "stories" : folderParam === "guides" ? "guides" : "banners";
 
     const ext = path.extname(file.name).toLowerCase() || ".png";
     if (!ALLOWED_EXT.has(ext)) {
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
     await mkdir(uploadDir, { recursive: true });
 
-    const prefix = folder === "stories" ? "story" : "banner";
+    const prefix = folder === "stories" ? "story" : folder === "guides" ? "guide" : "banner";
     const filename = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
     await writeFile(path.join(uploadDir, filename), buffer);
 

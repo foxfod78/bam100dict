@@ -17,6 +17,7 @@ import {
   HelpCircle,
   Mail,
   MessageCircle,
+  BookOpenCheck,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -155,6 +156,18 @@ export function AdminSidebar({
             밤의 이야기 관리
           </Link>
           <Link
+            href="/admin/guides"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/guides")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <BookOpenCheck className="h-4 w-4" />
+            지식 가이드 관리
+          </Link>
+          <Link
             href="/admin/comments"
             onClick={() => setMobileOpen(false)}
             className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
@@ -180,6 +193,13 @@ export function AdminSidebar({
               className="block rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
             >
               밤의 이야기 댓글
+            </Link>
+            <Link
+              href="/admin/comments?tab=guides"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+            >
+              지식 가이드 댓글
             </Link>
           </div>
           <Link
