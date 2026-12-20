@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
 import {
   ArrowLeft,
   CornerDownRight,
@@ -667,7 +668,7 @@ export function StoryDetailClient({
             )}
 
             <div className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-200 sm:text-[15px]">
-              {post.content}
+              <PlainTextWithLinks text={post.content} />
             </div>
 
             <div className="mt-8 flex items-center justify-center border-t border-zinc-800/80 pt-6">
