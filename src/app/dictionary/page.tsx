@@ -3,6 +3,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { Search, Heart, MessageCircle, Eye, BookPlus } from "lucide-react";
+import { Fragment } from "react";
+import { HomeMagsrvAd } from "@/components/HomeMagsrvAd";
 
 export const dynamic = "force-dynamic";
 
@@ -181,61 +183,65 @@ export default async function DictionaryPage({ searchParams }: DictionaryProps) 
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {terms.map((term) => (
-              <div
-                key={term.id}
-                className="group flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5 transition hover:border-rose-500/40 hover:bg-zinc-900"
-              >
-                <div>
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
-                    <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
-                      {term.category.name}
-                    </span>
-                    <div className="flex items-center gap-3 text-xs text-zinc-500">
-                      <span className="flex items-center gap-1">
-                        <Heart className="h-3.5 w-3.5 text-rose-400" />
-                        {term.likeCount}
+            {terms.map((term, idx) => (
+              <Fragment key={term.id}>
+                <div className="group flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-5 transition hover:border-rose-500/40 hover:bg-zinc-900">
+                  <div>
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+                        {term.category.name}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        {term._count.comments}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-3.5 w-3.5" />
-                        {term.viewCount}
-                      </span>
+                      <div className="flex items-center gap-3 text-xs text-zinc-500">
+                        <span className="flex items-center gap-1">
+                          <Heart className="h-3.5 w-3.5 text-rose-400" />
+                          {term.likeCount}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          {term._count.comments}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Eye className="h-3.5 w-3.5" />
+                          {term.viewCount}
+                        </span>
+                      </div>
                     </div>
+
+                    <Link href={`/terms/${term.id}`} className="block">
+                      <h3 className="text-lg font-bold text-white transition group-hover:text-rose-400">
+                        {term.word}
+                      </h3>
+                      <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-zinc-400">
+                        {term.summary}
+                      </p>
+                    </Link>
                   </div>
 
-                  <Link href={`/terms/${term.id}`} className="block">
-                    <h3 className="text-lg font-bold text-white transition group-hover:text-rose-400">
-                      {term.word}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-zinc-400">
-                      {term.summary}
-                    </p>
-                  </Link>
+                  <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-xs">
+                    <Link
+                      href={`/users/${encodeURIComponent(term.author.nickname)}`}
+                      className="flex items-center gap-1.5 text-zinc-400 transition hover:text-rose-300"
+                    >
+                      <span className="font-medium text-zinc-200">{term.author.nickname}</span>
+                      <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
+                        Lv.{term.author.level}
+                      </span>
+                      <span className="text-zinc-500">{term.author.titleName}</span>
+                    </Link>
+                    <Link
+                      href={`/terms/${term.id}`}
+                      className="font-medium text-rose-400 hover:text-rose-300"
+                    >
+                      자세히 →
+                    </Link>
+                  </div>
                 </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-xs">
-                  <Link
-                    href={`/users/${encodeURIComponent(term.author.nickname)}`}
-                    className="flex items-center gap-1.5 text-zinc-400 transition hover:text-rose-300"
-                  >
-                    <span className="font-medium text-zinc-200">{term.author.nickname}</span>
-                    <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
-                      Lv.{term.author.level}
-                    </span>
-                    <span className="text-zinc-500">{term.author.titleName}</span>
-                  </Link>
-                  <Link
-                    href={`/terms/${term.id}`}
-                    className="font-medium text-rose-400 hover:text-rose-300"
-                  >
-                    자세히 →
-                  </Link>
-                </div>
-              </div>
+                {(idx + 1) % 12 === 0 && idx + 1 < terms.length && (
+                  <div className="col-span-full py-2">
+                    <HomeMagsrvAd />
+                  </div>
+                )}
+              </Fragment>
             ))}
           </div>
         )}
