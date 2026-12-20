@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const [posts, total] = await Promise.all([
     prisma.guidePost.findMany({
       where,
-      orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ isPinned: "desc" }, { seqNo: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {

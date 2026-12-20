@@ -10,7 +10,7 @@ export async function GET() {
   }
 
   const stories = await prisma.storyPost.findMany({
-    orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+    orderBy: [{ isPinned: "desc" }, { seqNo: "desc" }],
     include: {
       author: {
         select: { id: true, nickname: true, level: true, titleName: true },

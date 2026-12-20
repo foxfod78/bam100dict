@@ -37,7 +37,7 @@ export default async function GuidesPage({
   const [posts, total] = await Promise.all([
     prisma.guidePost.findMany({
       where,
-      orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ isPinned: "desc" }, { seqNo: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
