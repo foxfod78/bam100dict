@@ -24,7 +24,7 @@ export function MagsrvAdSlot({
   }, []);
 
   return (
-    <div className={`flex justify-center overflow-hidden ${className}`}>
+    <div className={`flex w-full justify-center overflow-hidden ${className}`}>
       <Script
         async
         type="application/javascript"
@@ -37,5 +37,5 @@ export function MagsrvAdSlot({
 }
 
 export function HomeMagsrvAd() {
-  return <MagsrvAdSlot insClass="eas6a97888e20" zoneId="6141930" />;
+  return <MagsrvAdSlot insClass="eas6a97888e20" zoneId="6142686" />;
 }
