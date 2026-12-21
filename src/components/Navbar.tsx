@@ -49,10 +49,10 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 2 예정">
               성인 지식인
             </span>
-            <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 3 예정">
-              <Sparkles className="h-3.5 w-3.5" />
+            <Link href="/quiz" className="flex items-center gap-1 text-zinc-200 transition hover:text-rose-400">
+              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
               퀴즈 · 랭킹
-            </span>
+            </Link>
             <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
               고객센터
             </Link>
@@ -147,6 +147,13 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               className="rounded-lg px-3 py-2 text-zinc-200 hover:bg-zinc-900"
             >
               지식 가이드
+            </Link>
+            <Link
+              href="/quiz"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-lg px-3 py-2 text-amber-300 hover:bg-zinc-900"
+            >
+              퀴즈 · 랭킹
             </Link>
             <Link
               href="/support"

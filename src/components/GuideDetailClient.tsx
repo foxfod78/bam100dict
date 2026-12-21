@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
+import { ShareButton } from "@/components/ShareButton";
 import {
   ArrowLeft,
   CornerDownRight,
@@ -565,7 +566,7 @@ export function GuideDetailClient({
               <PlainTextWithLinks text={post.content} />
             </div>
 
-            <div className="mt-8 flex items-center justify-center border-t border-zinc-800/80 pt-6">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 border-t border-zinc-800/80 pt-6">
               <button
                 type="button"
                 onClick={handleTogglePostLike}
@@ -578,6 +579,11 @@ export function GuideDetailClient({
                 <Heart className={`h-4 w-4 ${postLiked ? "fill-rose-400 text-rose-400" : ""}`} />
                 좋아요 {post.likeCount}
               </button>
+              <ShareButton
+                title={post.title}
+                path={`/guides/${post.id}`}
+                description="밤의 백과 - 지식 가이드"
+              />
             </div>
           </>
         )}

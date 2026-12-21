@@ -356,6 +356,12 @@ model AnswerLike {
   @@map("answer_likes")
 }
 
+enum QuizDifficulty {
+  LOW
+  MEDIUM
+  HIGH
+}
+
 model Quiz {
   id          String   @id @default(cuid())
   termId      String?  @map("term_id")
@@ -371,15 +377,55 @@ model Quiz {
   @@map("quizzes")
 }
 
+model QuizSet {
+  id          String         @id @default(cuid())
+  title       String
+  description String
+  difficulty  QuizDifficulty @default(MEDIUM)
+  gradeTitles Json           @map("grade_titles")
+  isActive    Boolean        @default(true) @map("is_active")
+  sortOrder   Int            @default(0) @map("sort_order")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([isActive, sortOrder])
+  @@map("quiz_sets")
+}
+
+model QuizQuestion {
+  id          String @id @default(cuid())
+  quizSetId   String @map("quiz_set_id")
+  question    String
+  options     Json
+  answerIndex Int    @map("answer_index")
+  explanation String
+  sortOrder   Int    @default(0) @map("sort_order")
+
+  quizSet QuizSet @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
+
+  @@index([quizSetId, sortOrder])
+  @@map("quiz_questions")
+}
+
 model QuizAttempt {
-  id         String   @id @default(cuid())
-  userId     String   @map("user_id")
-  score      Int
-  totalCount Int      @map("total_count")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id            String   @id @default(cuid())
+  quizSetId     String   @map("quiz_set_id")
+  userId        String?  @map("user_id")
+  guestNickname String?  @map("guest_nickname")
+  score         Int
+  correctCount  Int      @map("correct_count")
+  totalCount    Int      @map("total_count")
+  gradeTitle    String   @map("grade_title")
+  createdAt     DateTime @default(now()) @map("created_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizSet QuizSet @relation(fields: [quizSetId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@index([quizSetId, score])
+  @@index([userId, quizSetId])
   @@map("quiz_attempts")
 }
 

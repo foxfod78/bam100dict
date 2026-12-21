@@ -11,6 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/dictionary`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/stories`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/guides`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/quiz`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/support`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.5 },
     { url: `${BASE_URL}/support/notices`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.5 },
     { url: `${BASE_URL}/support/faq`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.4 },
@@ -20,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [terms, stories, guides, notices] = await Promise.all([
+    const [terms, stories, guides, notices, quizzes] = await Promise.all([
       prisma.term.findMany({
         where: { status: "APPROVED" },
         select: { id: true, updatedAt: true },
@@ -41,10 +42,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: { id: true, updatedAt: true },
         orderBy: { createdAt: "desc" },
       }),
+      prisma.quizSet.findMany({
+        where: { isActive: true },
+        select: { id: true, updatedAt: true },
+        orderBy: { sortOrder: "asc" },
+      }),
     ]);
 
     return [
       ...staticRoutes,
+      ...quizzes.map((q) => ({
+        url: `${BASE_URL}/quiz/${q.id}`,
+        lastModified: q.updatedAt,
+        changeFrequency: "weekly" as const,
+        priority: 0.85,
+      })),
       ...terms.map((t) => ({
         url: `${BASE_URL}/terms/${t.id}`,
         lastModified: t.updatedAt,

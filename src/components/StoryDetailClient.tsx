@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
+import { ShareButton } from "@/components/ShareButton";
 import {
   ArrowLeft,
   CornerDownRight,
@@ -671,7 +672,7 @@ export function StoryDetailClient({
               <PlainTextWithLinks text={post.content} />
             </div>
 
-            <div className="mt-8 flex items-center justify-center border-t border-zinc-800/80 pt-6">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 border-t border-zinc-800/80 pt-6">
               <button
                 type="button"
                 onClick={handleTogglePostLike}
@@ -684,6 +685,11 @@ export function StoryDetailClient({
                 <Heart className={`h-4 w-4 ${postLiked ? "fill-rose-400 text-rose-400" : ""}`} />
                 좋아요 {post.likeCount}
               </button>
+              <ShareButton
+                title={post.title}
+                path={`/stories/${post.id}`}
+                description="밤의 백과 - 밤의 이야기"
+              />
             </div>
           </>
         )}
