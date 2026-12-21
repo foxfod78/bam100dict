@@ -105,7 +105,7 @@ export async function POST(
       }
     }
 
-    await prisma.quizAttempt.create({
+    const attempt = await prisma.quizAttempt.create({
       data: {
         quizSetId: id,
         userId: user ? user.id : null,
@@ -149,6 +149,7 @@ export async function POST(
 
     return NextResponse.json({
       result: {
+        attemptId: attempt.id,
         quizId: quiz.id,
         quizTitle: quiz.title,
         difficulty: quiz.difficulty,
