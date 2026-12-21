@@ -24,6 +24,7 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
   const [dismissed, setDismissed] = useState(true);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [isInApp, setIsInApp] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
 
@@ -52,7 +53,9 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
 
     const ua = window.navigator.userAgent;
     const ios = /iPhone|iPad|iPod/i.test(ua);
+    const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line/i.test(ua);
     setIsIos(ios);
+    setIsInApp(inApp);
 
     const wasDismissed = localStorage.getItem("pwa_banner_dismissed") === "1";
     setDismissed(wasDismissed);
@@ -245,7 +248,7 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
       {/* Fallback / iOS Safari Install Guide Modal */}
       {iosGuideOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-4 sm:items-center md:hidden"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 md:hidden"
           onClick={() => setIosGuideOpen(false)}
         >
           <div
@@ -263,7 +266,16 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
               </button>
             </div>
 
-            {isIos ? (
+            {isInApp ? (
+              <p className="text-xs leading-relaxed text-zinc-300">
+                현재 <strong className="text-rose-300">인앱 브라우저(카카오톡·네이버 등)</strong>에서는
+                앱 바로 설치가 제한됩니다.
+                <br />
+                <br />
+                화면 메뉴에서 <strong className="text-white">‘다른 브라우저로 열기(Chrome 또는 Safari)’</strong>로
+                열어주시면 바로 앱으로 설치하실 수 있습니다!
+              </p>
+            ) : isIos ? (
               <ol className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
                 <li className="flex items-start gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 text-[11px] font-bold text-white">
