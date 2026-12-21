@@ -1,80 +1,154 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Lock } from "lucide-react";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { GuideForm } from "@/components/GuideForm";
+import { GuideDetailClient } from "@/components/GuideDetailClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "밤의 칼럼 작성",
-  description: "레벨 10 이상 회원을 위한 밤의 칼럼 작성 페이지",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const post = await prisma.guidePost.findUnique({
+    where: { id },
+    select: { title: true, content: true, isVisible: true },
+  });
+  if (!post || !post.isVisible) {
+    return { title: "밤의 칼럼" };
+  }
+  const desc = post.content.replace(/\s+/g, " ").trim().slice(0, 140);
+  return {
+    title: `${post.title} | 밤의 칼럼`,
+    description: desc,
+    alternates: { canonical: `/guides/${id}` },
+    openGraph: {
+      title: `${post.title} | 밤의 칼럼 - 밤의 백과`,
+      description: desc,
+      url: `/guides/${id}`,
+      type: "article",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${post.title} | 밤의 칼럼`,
+      description: desc,
+    },
+  };
+}
 
-export default async function NewGuidePage() {
+export default async function GuideDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
   const user = await getCurrentUser();
 
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="space-y-4 rounded-3xl border border-zinc-800 bg-zinc-900/50 p-8">
-          <Lock className="mx-auto h-8 w-8 text-amber-400" />
-          <h1 className="text-xl font-bold text-white">로그인이 필요합니다</h1>
-          <p className="text-sm text-zinc-400">
-            밤의 칼럼은 로그인한 레벨 10 이상 회원만 작성할 수 있습니다.
-          </p>
-          <div className="flex justify-center gap-3 pt-2">
-            <Link
-              href="/guides"
-              className="rounded-xl border border-zinc-700 px-4 py-2 text-sm text-zinc-300"
-            >
-              목록으로
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-500"
-            >
-              로그인하기
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  const post = await prisma.guidePost.findUnique({
+    where: { id },
+    include: {
+      author: {
+        select: { id: true, nickname: true, level: true, titleName: true },
+      },
+      comments: {
+        where: { isVisible: true, parentId: null },
+        orderBy: { createdAt: "asc" },
+        include: {
+          author: {
+            select: { id: true, nickname: true, level: true, titleName: true },
+          },
+          replies: {
+            where: { isVisible: true },
+            orderBy: { createdAt: "asc" },
+            include: {
+              author: {
+                select: { id: true, nickname: true, level: true, titleName: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!post || (!post.isVisible && user?.role !== "ADMIN")) {
+    notFound();
   }
 
-  if (user.level < 10 && user.role !== "ADMIN") {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <div className="space-y-4 rounded-3xl border border-zinc-800 bg-zinc-900/50 p-8">
-          <Lock className="mx-auto h-8 w-8 text-amber-400" />
-          <h1 className="text-xl font-bold text-white">레벨 10 이상부터 작성 가능합니다</h1>
-          <p className="text-sm text-zinc-400">
-            현재 {user.nickname}님의 레벨은 <strong className="text-purple-300">Lv.{user.level}</strong>입니다.
-            용어 등록, 댓글, 좋아요 활동으로 레벨 10을 달성해 보세요!
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/guides"
-              className="inline-block rounded-xl border border-zinc-700 px-5 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
-            >
-              밤의 칼럼 목록으로 돌아가기
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  await prisma.guidePost.update({
+    where: { id },
+    data: { viewCount: { increment: 1 } },
+  });
+
+  const allCommentIds = post.comments.flatMap((c) => [c.id, ...c.replies.map((r) => r.id)]);
+
+  let initialLiked = false;
+  let initialLikedCommentIds: string[] = [];
+
+  if (user) {
+    const [postLike, commentLikes] = await Promise.all([
+      prisma.guidePostLike.findUnique({
+        where: { postId_userId: { postId: id, userId: user.id } },
+      }),
+      allCommentIds.length
+        ? prisma.guideCommentLike.findMany({
+            where: { userId: user.id, commentId: { in: allCommentIds } },
+            select: { commentId: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    initialLiked = Boolean(postLike);
+    initialLikedCommentIds = commentLikes.map((l) => l.commentId);
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <GuideForm
-        user={{
-          id: user.id,
-          nickname: user.nickname,
-          role: user.role,
-          level: user.level,
-          titleName: user.titleName,
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <GuideDetailClient
+        initialPost={{
+          id: post.id,
+          seqNo: post.seqNo,
+          title: post.title,
+          content: post.content,
+          imageUrl: post.imageUrl,
+          isPinned: post.isPinned,
+          isVisible: post.isVisible,
+          likeCount: post.likeCount,
+          viewCount: post.viewCount + 1,
+          createdAt: post.createdAt.toISOString(),
+          updatedAt: post.updatedAt.toISOString(),
+          author: post.author,
+          comments: post.comments.map((c) => ({
+            id: c.id,
+            content: c.content,
+            likeCount: c.likeCount,
+            createdAt: c.createdAt.toISOString(),
+            updatedAt: c.updatedAt.toISOString(),
+            author: c.author,
+            replies: c.replies.map((r) => ({
+              id: r.id,
+              content: r.content,
+              likeCount: r.likeCount,
+              createdAt: r.createdAt.toISOString(),
+              updatedAt: r.updatedAt.toISOString(),
+              author: r.author,
+            })),
+          })),
         }}
+        currentUser={
+          user
+            ? {
+                id: user.id,
+                nickname: user.nickname,
+                role: user.role,
+                level: user.level,
+                titleName: user.titleName,
+              }
+            : null
+        }
+        initialLiked={initialLiked}
+        initialLikedCommentIds={initialLikedCommentIds}
       />
     </div>
   );
