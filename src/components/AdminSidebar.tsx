@@ -165,7 +165,7 @@ export function AdminSidebar({
             }`}
           >
             <BookOpenCheck className="h-4 w-4" />
-            지식 가이드 관리
+            밤의 칼럼 관리
           </Link>
           <Link
             href="/admin/comments"
@@ -199,7 +199,7 @@ export function AdminSidebar({
               onClick={() => setMobileOpen(false)}
               className="block rounded-lg px-2 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
             >
-              지식 가이드 댓글
+              밤의 칼럼 댓글
             </Link>
           </div>
           <Link

@@ -78,7 +78,7 @@ export function AccountPostsClient({
               : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
           }`}
         >
-          지식 가이드 ({guidePosts.length + guideComments.length})
+          밤의 칼럼 ({guidePosts.length + guideComments.length})
         </button>
         <button
           type="button"
@@ -166,7 +166,7 @@ export function AccountPostsClient({
             <h2 className="text-sm font-bold text-zinc-200">작성한 가이드 ({guidePosts.length})</h2>
             {guidePosts.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center text-xs text-zinc-500">
-                작성한 지식 가이드가 없습니다.
+                작성한 밤의 칼럼이 없습니다.
               </div>
             ) : (
               guidePosts.map((p) => (
@@ -204,7 +204,7 @@ export function AccountPostsClient({
             <h2 className="text-sm font-bold text-zinc-200">작성한 댓글 ({guideComments.length})</h2>
             {guideComments.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center text-xs text-zinc-500">
-                지식 가이드에 작성한 댓글이 없습니다.
+                밤의 칼럼에 작성한 댓글이 없습니다.
               </div>
             ) : (
               guideComments.map((c) => (

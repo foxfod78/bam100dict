@@ -166,7 +166,7 @@ export function AdminCommentManager({
     const emptyText =
       kind === "stories"
         ? "조회된 밤의 이야기 댓글이 없습니다."
-        : "조회된 지식 가이드 댓글이 없습니다.";
+        : "조회된 밤의 칼럼 댓글이 없습니다.";
 
     if (list.length === 0) {
       return (
@@ -293,7 +293,7 @@ export function AdminCommentManager({
       <div>
         <h1 className="text-2xl font-bold text-white">댓글관리</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          용어 사전 · 밤의 이야기 · 지식 가이드 댓글을 구분해 검색하고 노출 설정, 수정, 삭제를 관리합니다.
+          용어 사전 · 밤의 이야기 · 밤의 칼럼 댓글을 구분해 검색하고 노출 설정, 수정, 삭제를 관리합니다.
         </p>
       </div>
 
@@ -329,7 +329,7 @@ export function AdminCommentManager({
               : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
           }`}
         >
-          지식 가이드 댓글 ({guideComments.length})
+          밤의 칼럼 댓글 ({guideComments.length})
         </button>
       </div>
 

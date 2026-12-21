@@ -171,7 +171,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("이 지식 가이드를 영구 삭제하시겠습니까?")) return;
+    if (!confirm("이 밤의 칼럼을 영구 삭제하시겠습니까?")) return;
     await fetch(`/api/admin/guides/${id}`, { method: "DELETE" });
     await reloadGuides();
   }
@@ -180,9 +180,9 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">지식 가이드 관리</h1>
+          <h1 className="text-2xl font-bold text-white">밤의 칼럼 관리</h1>
           <p className="mt-1 text-sm text-zinc-400">
-            지식 가이드 노출 여부, 상단 고정, 내용 수정 및 관리자 이미지 등록을 관리합니다.
+            밤의 칼럼 노출 여부, 상단 고정, 내용 수정 및 관리자 이미지 등록을 관리합니다.
           </p>
         </div>
         <button
@@ -224,7 +224,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-white">
-              {editingId ? "지식 가이드 수정" : "관리자 지식 가이드 등록"}
+              {editingId ? "밤의 칼럼 수정" : "관리자 밤의 칼럼 등록"}
             </h2>
             <button
               type="button"
@@ -319,7 +319,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
       <div className="space-y-3">
         {filtered.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-zinc-800 p-12 text-center text-sm text-zinc-500">
-            조회된 지식 가이드가 없습니다.
+            조회된 밤의 칼럼이 없습니다.
           </div>
         ) : (
           filtered.map((item) => (

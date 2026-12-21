@@ -70,7 +70,7 @@ export function GuideBoardClient({
             <BookOpenCheck className="h-3 w-3" />
             Lv.10 이상 작성 · 회원 댓글 소통
           </div>
-          <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">지식 가이드</h1>
+          <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">밤의 칼럼</h1>
           <p className="mt-1 text-sm text-zinc-400">
             레벨 10 이상 회원이 경험과 성인 지식을 깊이 있게 공유하는 가이드 게시판입니다. (댓글은 로그인 회원만 가능)
           </p>
@@ -124,7 +124,7 @@ export function GuideBoardClient({
 
         {initialPosts.length === 0 ? (
           <div className="p-12 text-center text-sm text-zinc-500">
-            아직 등록된 지식 가이드가 없습니다.
+            아직 등록된 밤의 칼럼이 없습니다.
           </div>
         ) : (
           <div className="divide-y divide-zinc-800/60">

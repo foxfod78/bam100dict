@@ -5,7 +5,7 @@ import { AdminGuideManager } from "@/components/AdminGuideManager";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "지식 가이드 관리 | 관리자",
+  title: "밤의 칼럼 관리 | 관리자",
 };
 
 export default async function AdminGuidesPage() {

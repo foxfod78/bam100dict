@@ -187,7 +187,7 @@ export function GuideDetailClient({
   }
 
   async function handleDeletePost() {
-    if (!confirm("이 지식 가이드를 삭제하시겠습니까?")) return;
+    if (!confirm("이 밤의 칼럼을 삭제하시겠습니까?")) return;
     const res = await fetch(`/api/guides/${post.id}`, { method: "DELETE" });
     if (res.ok) {
       router.push("/guides");
@@ -416,7 +416,7 @@ export function GuideDetailClient({
           className="inline-flex items-center gap-1.5 text-sm text-zinc-400 transition hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          지식 가이드 목록
+          밤의 칼럼 목록
         </Link>
       </div>
 
@@ -424,7 +424,7 @@ export function GuideDetailClient({
         {isEditingPost ? (
           <form onSubmit={handleSavePostEdit} className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">지식 가이드 수정</h2>
+              <h2 className="text-lg font-bold text-white">밤의 칼럼 수정</h2>
               <button
                 type="button"
                 onClick={handleDeletePost}
@@ -582,7 +582,7 @@ export function GuideDetailClient({
               <ShareButton
                 title={post.title}
                 path={`/guides/${post.id}`}
-                description="밤의 백과 - 지식 가이드"
+                description="밤의 백과 - 밤의 칼럼"
               />
             </div>
           </>
@@ -625,7 +625,7 @@ export function GuideDetailClient({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 px-4 py-3 text-xs text-zinc-400">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-amber-400" />
-              지식 가이드 댓글은 로그인 후 작성할 수 있습니다.
+              밤의 칼럼 댓글은 로그인 후 작성할 수 있습니다.
             </span>
             <Link
               href="/login"

@@ -74,7 +74,7 @@ export function AccountLikesClient({
               : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
           }`}
         >
-          지식 가이드 ({likedGuides.length})
+          밤의 칼럼 ({likedGuides.length})
         </button>
       </div>
 
@@ -153,7 +153,7 @@ export function AccountLikesClient({
         <div className="space-y-3">
           {likedGuides.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-zinc-800 p-12 text-center text-sm text-zinc-500">
-              좋아요한 지식 가이드가 없습니다.
+              좋아요한 밤의 칼럼이 없습니다.
             </div>
           ) : (
             likedGuides.map((g) => (

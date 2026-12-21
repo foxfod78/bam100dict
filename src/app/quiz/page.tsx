@@ -6,7 +6,7 @@ import { QuizHubClient } from "@/components/QuizHubClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "퀴즈 · 랭킹",
+  title: "밤의 퀴즈",
   description: "어른들의 은어 능력고사부터 성건강·연애 상식까지! 퀴즈를 풀고 성적표를 받아보세요.",
 };
 

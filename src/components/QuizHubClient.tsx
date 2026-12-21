@@ -57,7 +57,7 @@ export function QuizHubClient({ quizzes }: { quizzes: QuizCardItem[] }) {
           <Sparkles className="h-3 w-3" />
           밤의 백과 테스트 & 랭킹
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">퀴즈 · 랭킹</h1>
+        <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">밤의 퀴즈</h1>
         <p className="mt-1 text-sm text-zinc-400">
           어른들의 은어부터 연애·성건강 상식까지! 퀴즈를 풀고 나만의 성적표 이미지와 상위 %를 확인해 보세요.
         </p>

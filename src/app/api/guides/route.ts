@@ -70,14 +70,14 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { error: "지식 가이드는 로그인 후 작성할 수 있습니다." },
+        { error: "밤의 칼럼은 로그인 후 작성할 수 있습니다." },
         { status: 401 }
       );
     }
 
     if (user.level < 10 && user.role !== "ADMIN") {
       return NextResponse.json(
-        { error: "지식 가이드는 레벨 10 이상 회원만 작성할 수 있습니다." },
+        { error: "밤의 칼럼은 레벨 10 이상 회원만 작성할 수 있습니다." },
         { status: 403 }
       );
     }

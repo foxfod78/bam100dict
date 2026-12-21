@@ -191,7 +191,7 @@ export function HotRankingsSection({
           data={stories}
         />
         <TabbedHotCard
-          title="지식 가이드 HOT 10"
+          title="밤의 칼럼 HOT 10"
           moreHref="/guides"
           itemHrefPrefix="/guides"
           icon={<BookOpenCheck className="h-4 w-4 text-purple-400" />}

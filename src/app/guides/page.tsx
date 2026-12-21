@@ -6,7 +6,7 @@ import { GuideBoardClient } from "@/components/GuideBoardClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "지식 가이드",
+  title: "밤의 칼럼",
   description: "레벨 10 이상 회원이 작성하는 성인 지식 · 관계 가이드 게시판",
 };
 

@@ -45,14 +45,14 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               밤의 이야기
             </Link>
             <Link href="/guides" className="text-zinc-200 transition hover:text-rose-400">
-              지식 가이드
+              밤의 칼럼
             </Link>
             <span className="flex cursor-not-allowed items-center gap-1 text-zinc-500" title="Phase 2 예정">
-              성인 지식인
+              밤의 상담소
             </span>
             <Link href="/quiz" className="flex items-center gap-1 text-zinc-200 transition hover:text-rose-400">
               <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              퀴즈 · 랭킹
+              밤의 퀴즈
             </Link>
             <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
               고객센터
@@ -155,14 +155,14 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 text-zinc-200 hover:bg-zinc-900"
             >
-              지식 가이드
+              밤의 칼럼
             </Link>
             <Link
               href="/quiz"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 text-amber-300 hover:bg-zinc-900"
             >
-              퀴즈 · 랭킹
+              밤의 퀴즈
             </Link>
             <Link
               href="/support"

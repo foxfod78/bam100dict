@@ -7,8 +7,8 @@ import { GuideForm } from "@/components/GuideForm";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "지식 가이드 작성",
-  description: "레벨 10 이상 회원을 위한 지식 가이드 작성 페이지",
+  title: "밤의 칼럼 작성",
+  description: "레벨 10 이상 회원을 위한 밤의 칼럼 작성 페이지",
 };
 
 export default async function NewGuidePage() {
@@ -21,7 +21,7 @@ export default async function NewGuidePage() {
           <Lock className="mx-auto h-8 w-8 text-amber-400" />
           <h1 className="text-xl font-bold text-white">로그인이 필요합니다</h1>
           <p className="text-sm text-zinc-400">
-            지식 가이드는 로그인한 레벨 10 이상 회원만 작성할 수 있습니다.
+            밤의 칼럼은 로그인한 레벨 10 이상 회원만 작성할 수 있습니다.
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link
@@ -57,7 +57,7 @@ export default async function NewGuidePage() {
               href="/guides"
               className="inline-block rounded-xl border border-zinc-700 px-5 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
             >
-              지식 가이드 목록으로 돌아가기
+              밤의 칼럼 목록으로 돌아가기
             </Link>
           </div>
         </div>

@@ -92,7 +92,7 @@ export function GuideForm({ user }: { user: FormUser }) {
         className="space-y-5 rounded-3xl border border-zinc-800/80 bg-zinc-900/50 p-6 sm:p-8"
       >
         <div>
-          <h1 className="text-xl font-bold text-white sm:text-2xl">지식 가이드 작성</h1>
+          <h1 className="text-xl font-bold text-white sm:text-2xl">밤의 칼럼 작성</h1>
           <p className="mt-1 text-xs text-zinc-400">
             HTML 태그는 사용할 수 없으며, 순수 텍스트와 줄바꿈만 작성 가능합니다.
           </p>

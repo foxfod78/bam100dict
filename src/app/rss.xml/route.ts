@@ -43,7 +43,7 @@ export async function GET() {
     pubDate: Date;
   }> = [
     ...guides.map((g) => ({
-      title: `[지식 가이드] ${g.title}`,
+      title: `[밤의 칼럼] ${g.title}`,
       link: `${BASE_URL}/guides/${g.id}`,
       description: g.content.replace(/\s+/g, " ").trim().slice(0, 200),
       pubDate: g.createdAt,
@@ -82,7 +82,7 @@ export async function GET() {
     <title>밤의 백과 - 성인 용어 · 지식 오픈 사전</title>
     <link>${BASE_URL}</link>
     <atom:link href="${BASE_URL}/rss.xml" rel="self" type="application/rss+xml" />
-    <description>궁금했지만 물어보기 어려웠던 성인 용어, 연애 신조어, 밤문화 은어, 실용 지식 가이드를 한곳에서 찾아보는 오픈 백과사전</description>
+    <description>궁금했지만 물어보기 어려웠던 성인 용어, 연애 신조어, 밤문화 은어, 실용 밤의 칼럼을 한곳에서 찾아보는 오픈 백과사전</description>
     <language>ko</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
 ${itemsXml}

@@ -12,7 +12,7 @@ export async function POST(
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { error: "지식 가이드 댓글은 로그인 후 작성할 수 있습니다." },
+        { error: "밤의 칼럼 댓글은 로그인 후 작성할 수 있습니다." },
         { status: 401 }
       );
     }
