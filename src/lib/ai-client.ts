@@ -24,8 +24,42 @@ export function maskApiKey(key: string | null | undefined): string {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
 }
 
+export async function ensureAiConfigTable() {
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "ai_integration_configs" (
+        "id" TEXT NOT NULL,
+        "provider" TEXT NOT NULL DEFAULT 'openai',
+        "api_key" TEXT,
+        "model" TEXT NOT NULL DEFAULT 'gpt-4o-mini',
+        "system_tone" TEXT,
+        "is_enabled" BOOLEAN NOT NULL DEFAULT false,
+        "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "ai_integration_configs_pkey" PRIMARY KEY ("id")
+      );
+    `);
+  } catch (err) {
+    console.error("ensureAiConfigTable error:", err);
+  }
+}
+
 export async function getAiConfigRaw() {
-  return prisma.aiIntegrationConfig.findUnique({ where: { id: "default" } });
+  try {
+    return await prisma.aiIntegrationConfig.findUnique({ where: { id: "default" } });
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2021") {
+      await ensureAiConfigTable();
+      try {
+        return await prisma.aiIntegrationConfig.findUnique({ where: { id: "default" } });
+      } catch {
+        return null;
+      }
+    }
+    console.error("getAiConfigRaw error:", err);
+    return null;
+  }
 }
 
 export async function getAiConfigPublic(): Promise<AiConfigPublic> {

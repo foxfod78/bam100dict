@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
+  ensureAiConfigTable,
   getAiConfigPublic,
   getAiConfigRaw,
   type AiProvider,
@@ -51,6 +52,7 @@ export async function PUT(req: Request) {
       );
     }
 
+    await ensureAiConfigTable();
     await prisma.aiIntegrationConfig.upsert({
       where: { id: "default" },
       create: {
