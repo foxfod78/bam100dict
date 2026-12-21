@@ -19,6 +19,7 @@ import {
   MessageCircle,
   BookOpenCheck,
   Bell,
+  Bot,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -238,6 +239,18 @@ export function AdminSidebar({
           >
             <Bell className="h-4 w-4" />
             푸시 알림 발송
+          </Link>
+          <Link
+            href="/admin/bots"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/bots")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <Bot className="h-4 w-4" />
+            자동 활동 봇
           </Link>
         </div>
       </nav>

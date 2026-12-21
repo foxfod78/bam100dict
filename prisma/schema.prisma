@@ -571,6 +571,50 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
+model BotSchedule {
+  id                 String   @id @default(cuid())
+  name               String   @default("기본 활동 봇")
+  isActive           Boolean  @default(false) @map("is_active")
+  storiesWrite       Boolean  @default(true) @map("stories_write")
+  storiesComment     Boolean  @default(true) @map("stories_comment")
+  storiesDailyLimit  Int      @default(2) @map("stories_daily_limit")
+  guidesWrite        Boolean  @default(false) @map("guides_write")
+  guidesComment      Boolean  @default(true) @map("guides_comment")
+  guidesDailyLimit   Int      @default(1) @map("guides_daily_limit")
+  termsComment       Boolean  @default(true) @map("terms_comment")
+  termsDailyLimit    Int      @default(3) @map("terms_daily_limit")
+  accountIds         Json     @map("account_ids")
+  nextAccountIdx     Int      @default(0) @map("next_account_idx")
+  startAt            DateTime @map("start_at")
+  endAt              DateTime @map("end_at")
+  lastRunAt          DateTime? @map("last_run_at")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  logs BotExecutionLog[]
+
+  @@map("bot_schedules")
+}
+
+model BotExecutionLog {
+  id         String   @id @default(cuid())
+  scheduleId String   @map("schedule_id")
+  board      String   // "stories" | "guides" | "terms"
+  action     String   // "POST" | "COMMENT"
+  targetId   String   @map("target_id")
+  targetTitle String  @map("target_title")
+  accountId  String   @map("account_id")
+  accountNick String  @map("account_nick")
+  summary    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  schedule BotSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([scheduleId, createdAt])
+  @@index([createdAt, board])
+  @@map("bot_execution_logs")
+}
+
 model StoryPost {
   id                String   @id @default(cuid())
   seqNo             Int      @unique @default(autoincrement()) @map("seq_no")
