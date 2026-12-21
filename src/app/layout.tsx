@@ -7,7 +7,8 @@ import { AdultGateModal } from "@/components/AdultGateModal";
 import { PwaRegister } from "@/components/PwaRegister";
 import { MobilePwaBanner } from "@/components/MobilePwaBanner";
 import { VisitTracker } from "@/components/VisitTracker";
-import { MagsrvAdSlot } from "@/components/HomeMagsrvAd";
+import { ExoclickVisibilityProvider, MagsrvAdSlot } from "@/components/HomeMagsrvAd";
+import { getExoclickConfig, isExoclickActiveNow } from "@/lib/exoclick";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
 
@@ -67,7 +68,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [user, gatePassed] = await Promise.all([getCurrentUser(), isAdultGatePassed()]);
+  const [user, gatePassed, exoclickConfig] = await Promise.all([
+    getCurrentUser(),
+    isAdultGatePassed(),
+    getExoclickConfig(),
+  ]);
+  const exoclickActive = isExoclickActiveNow(exoclickConfig);
 
   return (
     <html lang="ko">
@@ -99,10 +105,12 @@ export default async function RootLayout({
         <VisitTracker />
         <MobilePwaBanner initiallyVerified={gatePassed} />
         <Navbar user={user} />
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6141932" className="mt-8" />
-        </div>
+        <ExoclickVisibilityProvider active={exoclickActive}>
+          <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6141932" className="mt-8" />
+          </div>
+        </ExoclickVisibilityProvider>
         <footer className="mt-8 border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">
           <div className="mb-2 flex items-center justify-center gap-4 text-zinc-400">
             <a href="/policies/terms" className="hover:text-rose-300">

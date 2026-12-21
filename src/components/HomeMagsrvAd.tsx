@@ -1,12 +1,28 @@
 "use client";
 
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 import Script from "next/script";
 
 declare global {
   interface Window {
     AdProvider?: Array<Record<string, unknown>>;
   }
+}
+
+const ExoclickVisibilityContext = createContext<boolean>(true);
+
+export function ExoclickVisibilityProvider({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <ExoclickVisibilityContext.Provider value={active}>
+      {children}
+    </ExoclickVisibilityContext.Provider>
+  );
 }
 
 export function MagsrvAdSlot({
@@ -22,10 +38,17 @@ export function MagsrvAdSlot({
   dataExAv?: string;
   className?: string;
 }) {
+  const active = useContext(ExoclickVisibilityContext);
+
   useEffect(() => {
+    if (!active) return;
     window.AdProvider = window.AdProvider || [];
     window.AdProvider.push({ serve: {} });
-  }, []);
+  }, [active]);
+
+  if (!active) {
+    return null;
+  }
 
   return (
     <div className={`flex w-full justify-center overflow-hidden ${className}`}>

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { getExoclickConfig, isExoclickActiveNow } from "@/lib/exoclick";
 import { AdminBannerManager } from "@/components/AdminBannerManager";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +12,12 @@ export default async function AdminBannersPage() {
     redirect("/");
   }
 
-  const [banners, configs] = await Promise.all([
+  const [banners, configs, exoclickConfig] = await Promise.all([
     prisma.banner.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] }),
     prisma.siteConfig.findMany({
       where: { key: { in: ["banner_slot_mode", "banner_ad_code"] } },
     }),
+    getExoclickConfig(),
   ]);
 
   const configMap = new Map(configs.map((c) => [c.key, c.value]));
@@ -25,6 +27,8 @@ export default async function AdminBannersPage() {
       initialBanners={banners}
       initialSlotMode={configMap.get("banner_slot_mode") ?? "IMAGE_SLIDER"}
       initialAdCode={configMap.get("banner_ad_code") ?? ""}
+      initialExoclick={exoclickConfig}
+      initialExoclickActiveNow={isExoclickActiveNow(exoclickConfig)}
     />
   );
 }

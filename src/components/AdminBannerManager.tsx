@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Upload, Eye, EyeOff, Save, Code2, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, Upload, Eye, EyeOff, Save, Code2, Image as ImageIcon, Clock } from "lucide-react";
+
+export interface AdminExoclickConfig {
+  enabled: boolean;
+  scheduleEnabled: boolean;
+  startTime: string;
+  endTime: string;
+}
 
 export interface AdminBannerItem {
   id: string;
@@ -17,10 +24,14 @@ export function AdminBannerManager({
   initialBanners,
   initialSlotMode,
   initialAdCode,
+  initialExoclick,
+  initialExoclickActiveNow,
 }: {
   initialBanners: AdminBannerItem[];
   initialSlotMode: string;
   initialAdCode: string;
+  initialExoclick: AdminExoclickConfig;
+  initialExoclickActiveNow: boolean;
 }) {
   const router = useRouter();
   const [banners, setBanners] = useState<AdminBannerItem[]>(initialBanners);
@@ -28,6 +39,13 @@ export function AdminBannerManager({
   const [adCode, setAdCode] = useState(initialAdCode);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configMsg, setConfigMsg] = useState("");
+
+  const [exoEnabled, setExoEnabled] = useState(initialExoclick.enabled);
+  const [exoScheduleEnabled, setExoScheduleEnabled] = useState(initialExoclick.scheduleEnabled);
+  const [exoStartTime, setExoStartTime] = useState(initialExoclick.startTime);
+  const [exoEndTime, setExoEndTime] = useState(initialExoclick.endTime);
+  const [savingExo, setSavingExo] = useState(false);
+  const [exoMsg, setExoMsg] = useState("");
 
   const [sortOrder, setSortOrder] = useState(1);
   const [title, setTitle] = useState("");
@@ -61,6 +79,34 @@ export function AdminBannerManager({
       }
     } finally {
       setSavingConfig(false);
+    }
+  }
+
+  async function handleSaveExoclick() {
+    setSavingExo(true);
+    setExoMsg("");
+    try {
+      const res = await fetch("/api/admin/banners/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exoclick: {
+            enabled: exoEnabled,
+            scheduleEnabled: exoScheduleEnabled,
+            startTime: exoStartTime,
+            endTime: exoEndTime,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setExoMsg("ExoClick 광고 노출/시간 설정이 저장되었습니다.");
+        router.refresh();
+      } else {
+        setExoMsg(data.error ?? "설정 저장에 실패했습니다.");
+      }
+    } finally {
+      setSavingExo(false);
     }
   }
 
@@ -204,6 +250,97 @@ export function AdminBannerManager({
           >
             <Save className="h-3.5 w-3.5" />
             {savingConfig ? "저장 중..." : "표시 설정 저장"}
+          </button>
+        </div>
+      </section>
+
+      {/* 1-2. ExoClick 광고 배너 노출/시간 설정 */}
+      <section className="space-y-4 rounded-3xl border border-amber-500/30 bg-zinc-900/50 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold text-white">
+            <Clock className="h-4 w-4 text-amber-400" />
+            ExoClick 광고 배너 노출 · 시간 설정
+          </h2>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              initialExoclickActiveNow
+                ? "bg-emerald-500/20 text-emerald-300"
+                : "bg-zinc-800 text-zinc-400"
+            }`}
+          >
+            {initialExoclickActiveNow
+              ? "현재 노출 중"
+              : !initialExoclick.enabled
+                ? "현재 숨김 (OFF)"
+                : "현재 숨김 (시간 외)"}
+          </span>
+        </div>
+
+        <p className="text-xs text-zinc-400">
+          홈 중앙 · 용어 사전 목록 · 전체 하단(푸터 위) ExoClick 광고 배너를 일괄 제어합니다. OFF로
+          설정하면 광고 스크립트와 영역이 아예 렌더링되지 않습니다.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-200">
+            <input
+              type="checkbox"
+              checked={exoEnabled}
+              onChange={(e) => setExoEnabled(e.target.checked)}
+              className="accent-amber-500"
+            />
+            ExoClick 광고 사용 ({exoEnabled ? "ON" : "OFF"})
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-zinc-200">
+            <input
+              type="checkbox"
+              checked={exoScheduleEnabled}
+              disabled={!exoEnabled}
+              onChange={(e) => setExoScheduleEnabled(e.target.checked)}
+              className="accent-amber-500 disabled:opacity-40"
+            />
+            지정된 시간에만 노출 (KST 기준)
+          </label>
+        </div>
+
+        {exoEnabled && exoScheduleEnabled && (
+          <div className="grid gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">노출 시작 시간 (한국시간)</label>
+              <input
+                type="time"
+                value={exoStartTime}
+                onChange={(e) => setExoStartTime(e.target.value)}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-zinc-400">노출 종료 시간 (한국시간)</label>
+              <input
+                type="time"
+                value={exoEndTime}
+                onChange={(e) => setExoEndTime(e.target.value)}
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-amber-500"
+              />
+            </div>
+            <p className="text-[11px] text-zinc-500 sm:col-span-2">
+              시작 시간이 종료 시간보다 늦으면 자정을 넘는 야간 시간대(예: 22:00 ~ 06:00)로 자동
+              적용됩니다. 시작·종료 시간이 같으면 24시간 노출됩니다.
+            </p>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3">
+          {exoMsg ? <span className="text-xs text-emerald-400">{exoMsg}</span> : <span />}
+          <button
+            type="button"
+            disabled={savingExo}
+            onClick={handleSaveExoclick}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {savingExo ? "저장 중..." : "ExoClick 설정 저장"}
           </button>
         </div>
       </section>
