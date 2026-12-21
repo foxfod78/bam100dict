@@ -615,6 +615,19 @@ model BotExecutionLog {
   @@map("bot_execution_logs")
 }
 
+model AiIntegrationConfig {
+  id         String   @id @default("default")
+  provider   String   @default("openai") // "openai" | "gemini"
+  apiKey     String?  @map("api_key")
+  model      String   @default("gpt-4o-mini")
+  systemTone String?  @map("system_tone")
+  isEnabled  Boolean  @default(false) @map("is_enabled")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("ai_integration_configs")
+}
+
 model StoryPost {
   id                String   @id @default(cuid())
   seqNo             Int      @unique @default(autoincrement()) @map("seq_no")

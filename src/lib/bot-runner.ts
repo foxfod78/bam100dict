@@ -1,4 +1,10 @@
 import { prisma } from "./prisma";
+import {
+  generateAiText,
+  getAiConfigRaw,
+  parseJsonPost,
+  stripHtmlTags,
+} from "./ai-client";
 
 const STORY_POST_POOL: Array<{ title: string; content: string }> = [
   {
@@ -103,6 +109,75 @@ export interface BotRunSummary {
   skippedReason?: string;
 }
 
+async function generateStoryPostWithAi(
+  existingTitles: string[]
+): Promise<{ title: string; content: string } | null> {
+  const recentSample = existingTitles.slice(0, 15).join(" / ");
+  const prompt = [
+    "성인 커뮤니티 '밤의 이야기' 자유게시판에 올릴 새 게시글 1개를 작성해 주세요.",
+    "주제 예시: 연애 심리, 소개팅/데이트 에피소드, 성인들의 소소한 고민, 밸런스 게임, 밤의 라이프스타일, 인간관계 팁.",
+    recentSample ? `아래 기존 제목과 겹치지 않게 새 주제로 작성하세요: ${recentSample}` : "",
+    "조건:",
+    "- 분량: 250~700자, 자연스러운 커뮤니티 말투(줄바꿈 적극 활용, HTML 금지)",
+    "- 댓글을 유도하는 질문이나 선택지(1~3번) 포함",
+    '- 반드시 아래 JSON 형식으로만 응답하세요: {"title":"제목","content":"본문"}',
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const raw = await generateAiText({ prompt, maxTokens: 900, temperature: 0.9 });
+  return parseJsonPost(raw);
+}
+
+async function generateGuidePostWithAi(
+  existingTitles: string[]
+): Promise<{ title: string; content: string } | null> {
+  const recentSample = existingTitles.slice(0, 15).join(" / ");
+  const prompt = [
+    "성인 정보 칼럼 게시판 '밤의 칼럼'에 올릴 실용적인 칼럼 1편을 작성해 주세요.",
+    "주제 예시: 건강한 관계 소통법, 성건강·위생·수면 관리, 데이트·분위기 연출 팁, 심리 및 커뮤니케이션.",
+    recentSample ? `아래 기존 제목과 겹치지 않게 새 주제로 작성하세요: ${recentSample}` : "",
+    "조건:",
+    "- 분량: 900~1,800자, 친근하지만 신뢰감 있는 설명체(소제목/번호 목록 활용, HTML 금지)",
+    "- 선정적·불법적 표현 없이 객관적이고 유익하게 작성",
+    '- 반드시 아래 JSON 형식으로만 응답하세요: {"title":"제목","content":"본문"}',
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const raw = await generateAiText({ prompt, maxTokens: 1600, temperature: 0.75 });
+  return parseJsonPost(raw);
+}
+
+async function generateCommentWithAi({
+  kind,
+  title,
+  snippet,
+}: {
+  kind: "story" | "guide" | "term";
+  title: string;
+  snippet?: string;
+}): Promise<string | null> {
+  const label =
+    kind === "story"
+      ? "자유게시판(밤의 이야기) 글"
+      : kind === "guide"
+        ? "정보 칼럼(밤의 칼럼) 글"
+        : "성인 용어 사전 항목";
+  const prompt = [
+    `아래 ${label}에 어울리는 자연스러운 한국어 댓글을 딱 1개만 작성해 주세요.`,
+    `제목/용어: ${title}`,
+    snippet ? `내용 일부: ${snippet.slice(0, 350)}` : "",
+    "조건: 1~2문장(20~90자), HTML/따옴표 없이 댓글 본문만 출력, 너무 광고 같거나 딱딱하지 않게 자연스러운 말투.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const raw = await generateAiText({ prompt, maxTokens: 180, temperature: 0.85 });
+  const cleaned = stripHtmlTags(raw).replace(/^["']|["']$/g, "").trim();
+  return cleaned ? cleaned.slice(0, 200) : null;
+}
+
 export async function runBotSchedules({
   scheduleId,
   force = false,
@@ -112,6 +187,8 @@ export async function runBotSchedules({
 } = {}): Promise<BotRunSummary[]> {
   const now = new Date();
   const kstTodayStart = getKstStartOfDay(now);
+  const aiConfig = await getAiConfigRaw();
+  const useAi = Boolean(aiConfig?.isEnabled && aiConfig?.apiKey?.trim());
 
   const schedules = await prisma.botSchedule.findMany({
     where: scheduleId
@@ -200,19 +277,34 @@ export async function runBotSchedules({
         sched.storiesWrite && (!sched.storiesComment || Math.random() < 0.5);
 
       if (doPost) {
-        const existingTitles = new Set(
-          (await prisma.storyPost.findMany({ select: { title: true } })).map((p) =>
-            p.title.trim()
-          )
-        );
-        const candidates = STORY_POST_POOL.filter((p) => !existingTitles.has(p.title.trim()));
-        const chosenContent =
-          candidates.length > 0
-            ? pickRandom(candidates)
-            : {
-                title: `${pickRandom(STORY_POST_POOL).title} (${now.getMonth() + 1}/${now.getDate()})`,
-                content: pickRandom(STORY_POST_POOL).content,
-              };
+        const allTitles = (
+          await prisma.storyPost.findMany({
+            orderBy: { seqNo: "desc" },
+            take: 50,
+            select: { title: true },
+          })
+        ).map((p) => p.title.trim());
+        const existingTitles = new Set(allTitles);
+        let sourceTag = "기본풀";
+        let chosenContent: { title: string; content: string } | null = null;
+        if (useAi) {
+          try {
+            chosenContent = await generateStoryPostWithAi(allTitles);
+            if (chosenContent) sourceTag = "AI";
+          } catch (err) {
+            console.error("AI story post generation failed, falling back:", err);
+          }
+        }
+        if (!chosenContent) {
+          const candidates = STORY_POST_POOL.filter((p) => !existingTitles.has(p.title.trim()));
+          chosenContent =
+            candidates.length > 0
+              ? pickRandom(candidates)
+              : {
+                  title: `${pickRandom(STORY_POST_POOL).title} (${now.getMonth() + 1}/${now.getDate()})`,
+                  content: pickRandom(STORY_POST_POOL).content,
+                };
+        }
         const account = pickNextAccount(false);
         if (account) {
           const post = await prisma.storyPost.create({
@@ -233,7 +325,7 @@ export async function runBotSchedules({
               targetTitle: post.title,
               accountId: account.id,
               accountNick: account.nickname,
-              summary: `밤의 이야기 새 글 등록`,
+              summary: `밤의 이야기 새 글 등록 (${sourceTag})`,
             },
           });
           summary.executed.push({
@@ -248,12 +340,26 @@ export async function runBotSchedules({
           where: { isVisible: true },
           orderBy: { seqNo: "desc" },
           take: 15,
-          select: { id: true, title: true },
+          select: { id: true, title: true, content: true },
         });
         const target = recentPosts.length > 0 ? pickRandom(recentPosts) : null;
         const account = pickNextAccount(false);
         if (target && account) {
-          const text = pickRandom(STORY_COMMENT_POOL);
+          let sourceTag = "기본풀";
+          let text: string | null = null;
+          if (useAi) {
+            try {
+              text = await generateCommentWithAi({
+                kind: "story",
+                title: target.title,
+                snippet: target.content,
+              });
+              if (text) sourceTag = "AI";
+            } catch (err) {
+              console.error("AI story comment generation failed, falling back:", err);
+            }
+          }
+          if (!text) text = pickRandom(STORY_COMMENT_POOL);
           await prisma.storyComment.create({
             data: {
               postId: target.id,
@@ -271,7 +377,7 @@ export async function runBotSchedules({
               targetTitle: target.title,
               accountId: account.id,
               accountNick: account.nickname,
-              summary: text.slice(0, 60),
+              summary: `[${sourceTag}] ${text.slice(0, 55)}`,
             },
           });
           summary.executed.push({
@@ -296,21 +402,36 @@ export async function runBotSchedules({
       if (doPost) {
         const account = pickNextAccount(true);
         if (account) {
-          const existingTitles = new Set(
-            (await prisma.guidePost.findMany({ select: { title: true } })).map((p) =>
-              p.title.trim()
-            )
-          );
-          const candidates = GUIDE_POST_POOL.filter(
-            (p) => !existingTitles.has(p.title.trim())
-          );
-          const chosenContent =
-            candidates.length > 0
-              ? pickRandom(candidates)
-              : {
-                  title: `${pickRandom(GUIDE_POST_POOL).title} (${now.getMonth() + 1}/${now.getDate()})`,
-                  content: pickRandom(GUIDE_POST_POOL).content,
-                };
+          const allTitles = (
+            await prisma.guidePost.findMany({
+              orderBy: { seqNo: "desc" },
+              take: 50,
+              select: { title: true },
+            })
+          ).map((p) => p.title.trim());
+          const existingTitles = new Set(allTitles);
+          let sourceTag = "기본풀";
+          let chosenContent: { title: string; content: string } | null = null;
+          if (useAi) {
+            try {
+              chosenContent = await generateGuidePostWithAi(allTitles);
+              if (chosenContent) sourceTag = "AI";
+            } catch (err) {
+              console.error("AI guide post generation failed, falling back:", err);
+            }
+          }
+          if (!chosenContent) {
+            const candidates = GUIDE_POST_POOL.filter(
+              (p) => !existingTitles.has(p.title.trim())
+            );
+            chosenContent =
+              candidates.length > 0
+                ? pickRandom(candidates)
+                : {
+                    title: `${pickRandom(GUIDE_POST_POOL).title} (${now.getMonth() + 1}/${now.getDate()})`,
+                    content: pickRandom(GUIDE_POST_POOL).content,
+                  };
+          }
 
           const post = await prisma.guidePost.create({
             data: {
@@ -330,7 +451,7 @@ export async function runBotSchedules({
               targetTitle: post.title,
               accountId: account.id,
               accountNick: account.nickname,
-              summary: `밤의 칼럼 새 글 등록`,
+              summary: `밤의 칼럼 새 글 등록 (${sourceTag})`,
             },
           });
           summary.executed.push({
@@ -345,12 +466,26 @@ export async function runBotSchedules({
           where: { isVisible: true },
           orderBy: { seqNo: "desc" },
           take: 20,
-          select: { id: true, title: true },
+          select: { id: true, title: true, content: true },
         });
         const target = recentGuides.length > 0 ? pickRandom(recentGuides) : null;
         const account = pickNextAccount(false);
         if (target && account) {
-          const text = pickRandom(GUIDE_COMMENT_POOL);
+          let sourceTag = "기본풀";
+          let text: string | null = null;
+          if (useAi) {
+            try {
+              text = await generateCommentWithAi({
+                kind: "guide",
+                title: target.title,
+                snippet: target.content,
+              });
+              if (text) sourceTag = "AI";
+            } catch (err) {
+              console.error("AI guide comment generation failed, falling back:", err);
+            }
+          }
+          if (!text) text = pickRandom(GUIDE_COMMENT_POOL);
           await prisma.guideComment.create({
             data: {
               postId: target.id,
@@ -368,7 +503,7 @@ export async function runBotSchedules({
               targetTitle: target.title,
               accountId: account.id,
               accountNick: account.nickname,
-              summary: text.slice(0, 60),
+              summary: `[${sourceTag}] ${text.slice(0, 55)}`,
             },
           });
           summary.executed.push({
@@ -388,12 +523,26 @@ export async function runBotSchedules({
         where: { status: "APPROVED" },
         orderBy: [{ approvedAt: "desc" }, { createdAt: "desc" }],
         take: 40,
-        select: { id: true, word: true },
+        select: { id: true, word: true, summary: true },
       });
       const target = recentTerms.length > 0 ? pickRandom(recentTerms) : null;
       const account = pickNextAccount(false);
       if (target && account) {
-        const text = pickRandom(TERM_COMMENT_POOL);
+        let sourceTag = "기본풀";
+        let text: string | null = null;
+        if (useAi) {
+          try {
+            text = await generateCommentWithAi({
+              kind: "term",
+              title: target.word,
+              snippet: target.summary ?? undefined,
+            });
+            if (text) sourceTag = "AI";
+          } catch (err) {
+            console.error("AI term comment generation failed, falling back:", err);
+          }
+        }
+        if (!text) text = pickRandom(TERM_COMMENT_POOL);
         await prisma.comment.create({
           data: {
             termId: target.id,
@@ -411,7 +560,7 @@ export async function runBotSchedules({
             targetTitle: target.word,
             accountId: account.id,
             accountNick: account.nickname,
-            summary: text.slice(0, 60),
+            summary: `[${sourceTag}] ${text.slice(0, 55)}`,
           },
         });
         summary.executed.push({

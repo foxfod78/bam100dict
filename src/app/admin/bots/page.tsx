@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { getAiConfigPublic } from "@/lib/ai-client";
 import { AdminBotManager } from "@/components/AdminBotManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBotsPage() {
-  const [schedules, accounts, logs] = await Promise.all([
+  const [schedules, accounts, logs, aiConfig] = await Promise.all([
     prisma.botSchedule.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.user.findMany({
       where: { status: "ACTIVE" },
@@ -22,10 +23,12 @@ export default async function AdminBotsPage() {
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
+    getAiConfigPublic(),
   ]);
 
   return (
     <AdminBotManager
+      initialAiConfig={aiConfig}
       initialSchedules={schedules.map((s) => ({
         ...s,
         accountIds: Array.isArray(s.accountIds) ? (s.accountIds as string[]) : [],
