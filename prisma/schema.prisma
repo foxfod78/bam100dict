@@ -110,6 +110,7 @@ model User {
   guideComments    GuideComment[]
   guidePostLikes   GuidePostLike[]
   guideCommentLikes GuideCommentLike[]
+  pushSubscriptions PushSubscription[]
 
   @@map("users")
 }
@@ -552,6 +553,22 @@ model DailyVisitStat {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("daily_visit_stats")
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userId    String?  @map("user_id")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model StoryPost {

@@ -5,6 +5,7 @@ import { getCurrentUser, isAdultGatePassed } from "@/lib/auth";
 import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
 import { PwaRegister } from "@/components/PwaRegister";
+import { MobilePwaBanner } from "@/components/MobilePwaBanner";
 import { VisitTracker } from "@/components/VisitTracker";
 import { MagsrvAdSlot } from "@/components/HomeMagsrvAd";
 
@@ -96,6 +97,7 @@ export default async function RootLayout({
         <AdultGateModal initiallyVerified={gatePassed} />
         <PwaRegister />
         <VisitTracker />
+        <MobilePwaBanner initiallyVerified={gatePassed} />
         <Navbar user={user} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">

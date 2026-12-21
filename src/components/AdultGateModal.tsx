@@ -17,6 +17,7 @@ export function AdultGateModal({ initiallyVerified }: { initiallyVerified: boole
     try {
       await fetch("/api/gate", { method: "POST" });
       setVerified(true);
+      window.dispatchEvent(new Event("adult-gate-verified"));
       router.refresh();
     } finally {
       setLoading(false);

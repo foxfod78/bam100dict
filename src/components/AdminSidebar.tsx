@@ -18,6 +18,7 @@ import {
   Mail,
   MessageCircle,
   BookOpenCheck,
+  Bell,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -225,6 +226,18 @@ export function AdminSidebar({
           >
             <ImageIcon className="h-4 w-4" />
             배너관리
+          </Link>
+          <Link
+            href="/admin/push"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/push")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <Bell className="h-4 w-4" />
+            푸시 알림 발송
           </Link>
         </div>
       </nav>
