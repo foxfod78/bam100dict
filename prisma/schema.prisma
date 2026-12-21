@@ -72,6 +72,7 @@ model User {
   email             String     @unique
   passwordHash      String     @map("password_hash")
   nickname          String     @unique
+  avatarUrl         String?    @map("avatar_url")
   role              Role       @default(USER)
   status            UserStatus @default(ACTIVE)
   isAdultVerified   Boolean    @default(false) @map("is_adult_verified")

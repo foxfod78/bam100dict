@@ -8,6 +8,7 @@ import { BookOpen, Sparkles, LogOut, ShieldCheck, User as UserIcon, Menu, X } fr
 interface NavbarUser {
   id: string;
   nickname: string;
+  avatarUrl?: string | null;
   role: "USER" | "ADMIN";
   level: number;
   titleName: string;
@@ -63,10 +64,18 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
           {user ? (
             <>
               <Link
-                href={`/users/${encodeURIComponent(user.nickname)}`}
-                className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-sm transition hover:border-zinc-700"
+                href="/account"
+                className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-sm transition hover:border-rose-500/50"
               >
-                <UserIcon className="h-3.5 w-3.5 text-rose-400" />
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.nickname}
+                    className="h-5 w-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <UserIcon className="h-3.5 w-3.5 text-rose-400" />
+                )}
                 <span className="font-medium text-zinc-100">{user.nickname}</span>
                 <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-purple-300">
                   Lv.{user.level}
