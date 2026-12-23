@@ -102,6 +102,8 @@ export function AdminShoppingManager({
   // New category form
   const [newCatName, setNewCatName] = useState("");
   const [newCatSlug, setNewCatSlug] = useState("");
+  const [catNotice, setCatNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [savingCat, setSavingCat] = useState(false);
 
   async function reloadProducts() {
     const res = await fetch("/api/admin/shopping/products");
@@ -381,24 +383,68 @@ export function AdminShoppingManager({
 
   async function handleCreateCategory(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/shopping/categories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newCatName,
-        slug: newCatSlug,
-        sortOrder: categories.length + 1,
-      }),
+    setCatNotice(null);
+    setSavingCat(true);
+    try {
+      const res = await fetch("/api/admin/shopping/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newCatName.trim(),
+          slug: newCatSlug.trim(),
+          sortOrder: categories.length + 1,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatNotice({ type: "err", text: data.error || "카테고리 추가 실패" });
+        setNotice({ type: "err", text: data.error || "카테고리 추가 실패" });
+        return;
+      }
+      setCategories(data.categories);
+      setNewCatName("");
+      setNewCatSlug("");
+      setCatNotice({ type: "ok", text: "카테고리가 추가되었습니다." });
+      setNotice({ type: "ok", text: "카테고리가 추가되었습니다." });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  async function handleDeleteCategory(cat: ShoppingCategoryRow) {
+    if (!confirm(`'${cat.name}' 카테고리를 삭제하시겠습니까?`)) return;
+    setCatNotice(null);
+    let res = await fetch(`/api/admin/shopping/categories?id=${encodeURIComponent(cat.id)}`, {
+      method: "DELETE",
     });
-    const data = await res.json();
+    let data = await res.json();
+
+    if (res.status === 409 && data.requireForce) {
+      const forceOk = confirm(
+        `'${cat.name}' 카테고리에 등록된 상품이 ${data.productCount}개 있습니다.\n카테고리와 함께 해당 상품도 모두 삭제하시겠습니까?`
+      );
+      if (!forceOk) return;
+      res = await fetch(
+        `/api/admin/shopping/categories?id=${encodeURIComponent(cat.id)}&force=1`,
+        { method: "DELETE" }
+      );
+      data = await res.json();
+    }
+
     if (!res.ok) {
-      setNotice({ type: "err", text: data.error || "카테고리 추가 실패" });
+      setCatNotice({ type: "err", text: data.error || "카테고리 삭제 실패" });
+      setNotice({ type: "err", text: data.error || "카테고리 삭제 실패" });
       return;
     }
+
     setCategories(data.categories);
-    setNewCatName("");
-    setNewCatSlug("");
-    setNotice({ type: "ok", text: "카테고리가 추가되었습니다." });
+    await reloadProducts();
+    const deletedMsg =
+      data.deletedProducts > 0
+        ? `'${cat.name}' 카테고리(상품 ${data.deletedProducts}개 포함)가 삭제되었습니다.`
+        : `'${cat.name}' 카테고리가 삭제되었습니다.`;
+    setCatNotice({ type: "ok", text: deletedMsg });
+    setNotice({ type: "ok", text: deletedMsg });
   }
 
   async function handleToggleCategory(cat: ShoppingCategoryRow) {
@@ -885,7 +931,27 @@ export function AdminShoppingManager({
 
       {/* 4. Categories */}
       <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
-        <div className="text-sm font-bold text-white">카테고리 · 자동 수집 키워드 관리</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-bold text-white">
+            카테고리 · 자동 수집 키워드 관리 ({categories.length}개)
+          </div>
+          <span className="text-[11px] text-zinc-500">
+            카테고리 클릭: 노출 ON/OFF · slug 미입력 시 자동 생성
+          </span>
+        </div>
+
+        {catNotice && (
+          <div
+            className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+              catNotice.type === "ok"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+            }`}
+          >
+            {catNotice.text}
+          </div>
+        )}
+
         <div className="space-y-2">
           {categories.map((cat) => (
             <div
@@ -903,6 +969,7 @@ export function AdminShoppingManager({
               >
                 {cat.name}
               </button>
+              <span className="shrink-0 text-[10px] text-zinc-500">({cat.slug})</span>
               <input
                 type="text"
                 defaultValue={cat.keywords}
@@ -915,6 +982,14 @@ export function AdminShoppingManager({
                 placeholder="키워드 쉼표로 구분 (예: 콘돔,수용성 젤)"
                 className="min-w-[180px] flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-200 outline-none focus:border-rose-500"
               />
+              <button
+                type="button"
+                onClick={() => handleDeleteCategory(cat)}
+                title="카테고리 삭제"
+                className="shrink-0 rounded-lg border border-zinc-800 p-1.5 text-zinc-500 transition hover:border-rose-500/40 hover:text-rose-400"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
@@ -924,23 +999,23 @@ export function AdminShoppingManager({
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             required
-            placeholder="새 카테고리명"
+            placeholder="새 카테고리명 *"
             className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
           />
           <input
             type="text"
             value={newCatSlug}
             onChange={(e) => setNewCatSlug(e.target.value)}
-            required
-            placeholder="영문 slug (예: perfume)"
+            placeholder="영문 slug (선택, 비우면 자동 생성)"
             className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700"
+            disabled={savingCat}
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
-            추가
+            {savingCat ? "추가 중..." : "추가"}
           </button>
         </form>
       </div>
