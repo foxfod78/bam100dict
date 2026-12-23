@@ -12,7 +12,9 @@ export type AnalyticsEventType =
   | "CONSULT_LIKE"
   | "CONSULT_ANSWER_LIKE"
   | "QUIZ_START"
-  | "SHARE";
+  | "SHARE"
+  | "SHOPPING_VIEW"
+  | "SHOPPING_CLICK";
 
 export async function logAnalyticsEvent(
   eventType: AnalyticsEventType,

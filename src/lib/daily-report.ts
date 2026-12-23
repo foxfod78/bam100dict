@@ -72,6 +72,10 @@ export interface DailyReportData {
     completed: number;
     shares: number;
   };
+  shopping: {
+    views: number;
+    clicks: number;
+  };
   consult: {
     totalQuestions: number;
     totalSolved: number;
@@ -231,6 +235,10 @@ export async function buildDailyReportData(dateKeyParam?: string): Promise<Daily
       completed: quizCompleted,
       shares: ev.get("SHARE") ?? 0,
     },
+    shopping: {
+      views: ev.get("SHOPPING_VIEW") ?? 0,
+      clicks: ev.get("SHOPPING_CLICK") ?? 0,
+    },
     consult: {
       totalQuestions: totalConsultQuestions,
       totalSolved: totalConsultSolved,
@@ -339,11 +347,17 @@ export function renderDailyReportHtml(data: DailyReportData): string {
       </table>
       ${listHtml(data.newContent.terms, "신규 용어 없음")}
 
-      <h2 style="margin:20px 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">5. 밤의 퀴즈</h2>
+      <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">5. 밤의 퀴즈</h2>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">
         <tr><td style="padding:5px 0;">퀴즈 참여(시작) 수</td><td style="text-align:right;font-weight:700;">${data.quiz.starts}</td></tr>
         <tr><td style="padding:5px 0;">퀴즈 완료 수</td><td style="text-align:right;font-weight:700;">${data.quiz.completed}</td></tr>
         <tr><td style="padding:5px 0;">공유 수 (전체)</td><td style="text-align:right;font-weight:700;">${data.quiz.shares}</td></tr>
+      </table>
+
+      <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">5-1. 밤의 쇼핑</h2>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">
+        <tr><td style="padding:5px 0;">페이지 조회수</td><td style="text-align:right;font-weight:700;">${data.shopping.views}</td></tr>
+        <tr><td style="padding:5px 0;">상품 클릭수</td><td style="text-align:right;font-weight:700;color:#e11d48;">${data.shopping.clicks}</td></tr>
       </table>
 
       <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">6. 밤의 상담소</h2>

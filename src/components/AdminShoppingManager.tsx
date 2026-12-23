@@ -1,0 +1,816 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Check,
+  Eye,
+  EyeOff,
+  Flame,
+  KeyRound,
+  Link2,
+  Loader2,
+  Plus,
+  Rocket,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import type { ShoppingCategoryRow, ShoppingProductRow } from "@/lib/shopping";
+import type { CoupangSearchProduct } from "@/lib/coupang";
+
+interface ConfigStatus {
+  configured: boolean;
+  source: "env" | "db" | "none";
+  accessKeyMasked: string;
+  searchQuota: { limit: number; used: number; remaining: number };
+  deeplinkQuota: { limit: number; used: number; remaining: number };
+}
+
+export function AdminShoppingManager({
+  initialConfig,
+  initialCategories,
+  initialProducts,
+}: {
+  initialConfig: ConfigStatus;
+  initialCategories: ShoppingCategoryRow[];
+  initialProducts: ShoppingProductRow[];
+}) {
+  const [config, setConfig] = useState<ConfigStatus>(initialConfig);
+  const [categories, setCategories] = useState<ShoppingCategoryRow[]>(initialCategories);
+  const [products, setProducts] = useState<ShoppingProductRow[]>(initialProducts);
+  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // API keys form
+  const [accessKey, setAccessKey] = useState("");
+  const [secretKey, setSecretKey] = useState("");
+  const [savingKeys, setSavingKeys] = useState(false);
+
+  // URL import form
+  const [urlInput, setUrlInput] = useState("");
+  const [parsingUrl, setParsingUrl] = useState(false);
+  const [urlWarning, setUrlWarning] = useState("");
+  const [draftProduct, setDraftProduct] = useState<{
+    externalProductId: string;
+    categoryId: string;
+    title: string;
+    price: string;
+    imageUrl: string;
+    affiliateUrl: string;
+    originUrl: string;
+    isRocket: boolean;
+    isDeal: boolean;
+    isPinned: boolean;
+  } | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  // Keyword search form
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [searchCategoryId, setSearchCategoryId] = useState(initialCategories[0]?.id || "");
+  const [searchIsDeal, setSearchIsDeal] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<CoupangSearchProduct[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [importingSearch, setImportingSearch] = useState(false);
+
+  // New category form
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatSlug, setNewCatSlug] = useState("");
+
+  async function reloadProducts() {
+    const res = await fetch("/api/admin/shopping/products");
+    if (res.ok) {
+      const data = await res.json();
+      setProducts(data.products || []);
+    }
+  }
+
+  async function handleSaveKeys(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setSavingKeys(true);
+    try {
+      const res = await fetch("/api/admin/shopping/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessKey, secretKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "API 키 저장 실패" });
+        return;
+      }
+      setConfig(data.status);
+      setAccessKey("");
+      setSecretKey("");
+      setNotice({ type: "ok", text: "쿠팡 파트너스 API 키가 저장되었습니다." });
+    } finally {
+      setSavingKeys(false);
+    }
+  }
+
+  async function handleParseUrl(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setUrlWarning("");
+    setParsingUrl(true);
+    try {
+      const res = await fetch("/api/admin/shopping/parse-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlInput }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "URL 분석 실패" });
+        if (data.meta) {
+          setUrlWarning(data.meta.fetchWarning || "");
+        }
+        return;
+      }
+      if (data.quota) {
+        setConfig((prev) => ({ ...prev, deeplinkQuota: data.quota }));
+      }
+      setUrlWarning(data.meta?.fetchWarning || "");
+      setDraftProduct({
+        externalProductId: data.meta?.productId ? String(data.meta.productId) : "",
+        categoryId: categories[0]?.id || "",
+        title: data.meta?.title || "",
+        price: data.meta?.price ? String(data.meta.price) : "",
+        imageUrl: data.meta?.imageUrl || "",
+        affiliateUrl: data.affiliateUrl || "",
+        originUrl: data.originUrl || urlInput,
+        isRocket: false,
+        isDeal: false,
+        isPinned: false,
+      });
+    } finally {
+      setParsingUrl(false);
+    }
+  }
+
+  async function handleSaveDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draftProduct) return;
+    setNotice(null);
+    setSavingDraft(true);
+    try {
+      const res = await fetch("/api/admin/shopping/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          externalProductId: draftProduct.externalProductId,
+          categoryId: draftProduct.categoryId,
+          title: draftProduct.title,
+          price: Number(draftProduct.price || 0),
+          imageUrl: draftProduct.imageUrl,
+          affiliateUrl: draftProduct.affiliateUrl,
+          originUrl: draftProduct.originUrl,
+          isRocket: draftProduct.isRocket,
+          isDeal: draftProduct.isDeal,
+          isPinned: draftProduct.isPinned,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "상품 등록 실패" });
+        return;
+      }
+      setDraftProduct(null);
+      setUrlInput("");
+      setUrlWarning("");
+      await reloadProducts();
+      setNotice({ type: "ok", text: "상품이 밤의 쇼핑에 등록되었습니다." });
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function handleKeywordSearch(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setSearching(true);
+    try {
+      const res = await fetch("/api/admin/shopping/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keyword: searchKeyword, limit: 10 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "키워드 검색 실패" });
+        return;
+      }
+      if (data.quota) {
+        setConfig((prev) => ({ ...prev, searchQuota: data.quota }));
+      }
+      const list: CoupangSearchProduct[] = data.products || [];
+      setSearchResults(list);
+      setSelectedIds(new Set(list.map((p) => p.productId)));
+      if (list.length === 0) {
+        setNotice({ type: "err", text: "검색 결과가 없습니다." });
+      }
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function handleImportSelected() {
+    const picked = searchResults.filter((p) => selectedIds.has(p.productId));
+    if (picked.length === 0 || !searchCategoryId) return;
+    setImportingSearch(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/shopping/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: picked.map((p) => ({
+            externalProductId: p.productId,
+            categoryId: searchCategoryId,
+            title: p.productName,
+            price: p.productPrice,
+            imageUrl: p.productImage,
+            affiliateUrl: p.productUrl,
+            isRocket: p.isRocket,
+            isFreeShipping: p.isFreeShipping,
+            isDeal: searchIsDeal,
+            sourceKeyword: searchKeyword.trim(),
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "선택 상품 추가 실패" });
+        return;
+      }
+      setSearchResults([]);
+      setSelectedIds(new Set());
+      await reloadProducts();
+      setNotice({ type: "ok", text: `${data.products.length}개 상품이 추가되었습니다.` });
+    } finally {
+      setImportingSearch(false);
+    }
+  }
+
+  async function handlePatchProduct(id: string, patch: Record<string, unknown>) {
+    const res = await fetch(`/api/admin/shopping/products/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      await reloadProducts();
+    }
+  }
+
+  async function handleDeleteProduct(id: string) {
+    if (!confirm("이 상품을 삭제하시겠습니까?")) return;
+    const res = await fetch(`/api/admin/shopping/products/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+    }
+  }
+
+  async function handleCreateCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/shopping/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newCatName,
+        slug: newCatSlug,
+        sortOrder: categories.length + 1,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setNotice({ type: "err", text: data.error || "카테고리 추가 실패" });
+      return;
+    }
+    setCategories(data.categories);
+    setNewCatName("");
+    setNewCatSlug("");
+    setNotice({ type: "ok", text: "카테고리가 추가되었습니다." });
+  }
+
+  async function handleToggleCategory(cat: ShoppingCategoryRow) {
+    const res = await fetch("/api/admin/shopping/categories", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setCategories(data.categories);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
+            <ShoppingBag className="h-6 w-6 text-rose-400" />
+            밤의 쇼핑 관리
+          </h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            쿠팡 파트너스 API 키 연동, URL 개별 등록, 키워드 검색 수집, 특가/고정 상품 관리를 수행합니다.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          <span className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-zinc-300">
+            Search 잔여:{" "}
+            <strong className="text-amber-300">
+              {config.searchQuota.remaining}/{config.searchQuota.limit}
+            </strong>
+            /시간
+          </span>
+          <span className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-zinc-300">
+            Deeplink 잔여:{" "}
+            <strong className="text-emerald-300">
+              {config.deeplinkQuota.remaining}/{config.deeplinkQuota.limit}
+            </strong>
+            /시간
+          </span>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+            notice.type === "ok"
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+              : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      {/* 1. API Key Config */}
+      <form
+        onSubmit={handleSaveKeys}
+        className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <KeyRound className="h-4 w-4 text-amber-400" />
+            쿠팡 파트너스 API 키 설정
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              config.configured
+                ? "bg-emerald-500/15 text-emerald-300"
+                : "bg-zinc-800 text-zinc-400"
+            }`}
+          >
+            {config.configured
+              ? `연동됨 (${config.accessKeyMasked} · ${config.source === "env" ? "환경변수" : "DB"})`
+              : "미설정"}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input
+            type="text"
+            value={accessKey}
+            onChange={(e) => setAccessKey(e.target.value)}
+            placeholder="Access Key 입력"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-rose-500"
+          />
+          <input
+            type="password"
+            value={secretKey}
+            onChange={(e) => setSecretKey(e.target.value)}
+            placeholder="Secret Key 입력"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-rose-500"
+          />
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingKeys || !accessKey.trim() || !secretKey.trim()}
+            className="rounded-xl bg-zinc-800 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
+          >
+            {savingKeys ? "저장 중..." : "API 키 저장"}
+          </button>
+        </div>
+      </form>
+
+      {/* 2. Add Product by URL */}
+      <div className="space-y-4 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="flex items-center gap-2 text-sm font-bold text-white">
+          <Link2 className="h-4 w-4 text-sky-400" />
+          URL로 상품 개별 추가 (이미지 · 제품명 · 가격 자동 조회)
+        </div>
+        <form onSubmit={handleParseUrl} className="flex flex-wrap gap-2">
+          <input
+            type="url"
+            value={urlInput}
+            onChange={(e) => setUrlInput(e.target.value)}
+            required
+            placeholder="https://www.coupang.com/vp/products/..."
+            className="min-w-[240px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-rose-500"
+          />
+          <button
+            type="submit"
+            disabled={parsingUrl || !config.configured}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
+          >
+            {parsingUrl && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            정보 가져오기 · 딥링크 생성
+          </button>
+        </form>
+
+        {urlWarning && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+            {urlWarning}
+          </div>
+        )}
+
+        {draftProduct && (
+          <form
+            onSubmit={handleSaveDraft}
+            className="grid gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 sm:grid-cols-[120px_1fr]"
+          >
+            <div className="aspect-square overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
+              {draftProduct.imageUrl ? (
+                <img
+                  src={draftProduct.imageUrl}
+                  alt={draftProduct.title}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-zinc-600">
+                  <ShoppingBag className="h-7 w-7" />
+                </div>
+              )}
+            </div>
+            <div className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={draftProduct.title}
+                  onChange={(e) => setDraftProduct({ ...draftProduct, title: e.target.value })}
+                  required
+                  placeholder="제품명 *"
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="number"
+                  value={draftProduct.price}
+                  onChange={(e) => setDraftProduct({ ...draftProduct, price: e.target.value })}
+                  placeholder="가격 (원)"
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                />
+              </div>
+              <input
+                type="text"
+                value={draftProduct.imageUrl}
+                onChange={(e) => setDraftProduct({ ...draftProduct, imageUrl: e.target.value })}
+                placeholder="이미지 URL"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+              />
+              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300">
+                <select
+                  value={draftProduct.categoryId}
+                  onChange={(e) => setDraftProduct({ ...draftProduct, categoryId: e.target.value })}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={draftProduct.isDeal}
+                    onChange={(e) => setDraftProduct({ ...draftProduct, isDeal: e.target.checked })}
+                  />
+                  특가 상품
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={draftProduct.isRocket}
+                    onChange={(e) =>
+                      setDraftProduct({ ...draftProduct, isRocket: e.target.checked })
+                    }
+                  />
+                  로켓배송
+                </label>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={draftProduct.isPinned}
+                    onChange={(e) =>
+                      setDraftProduct({ ...draftProduct, isPinned: e.target.checked })
+                    }
+                  />
+                  상단 고정
+                </label>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="truncate text-[11px] text-emerald-400">
+                  제휴 링크: {draftProduct.affiliateUrl}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraftProduct(null)}
+                    className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingDraft}
+                    className="rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                  >
+                    {savingDraft ? "저장 중..." : "상품 등록"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* 3. Keyword Search Import */}
+      <div className="space-y-4 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <Search className="h-4 w-4 text-rose-400" />
+            키워드 검색으로 상품 일괄 추가
+          </div>
+          <span className="text-[11px] text-zinc-400">
+            쿠팡 Search API는 시간당 10회 제한 (1회당 최대 10개 조회)
+          </span>
+        </div>
+
+        <form onSubmit={handleKeywordSearch} className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            required
+            placeholder="예: 콘돔, 아르기닌, 남자 향수, 마사지건"
+            className="min-w-[200px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-rose-500"
+          />
+          <button
+            type="submit"
+            disabled={searching || !config.configured}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+          >
+            {searching && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            쿠팡 검색
+          </button>
+        </form>
+
+        {searchResults.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>선택됨: {selectedIds.size}개</span>
+                <select
+                  value={searchCategoryId}
+                  onChange={(e) => setSearchCategoryId(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-white"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="inline-flex items-center gap-1.5 text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={searchIsDeal}
+                    onChange={(e) => setSearchIsDeal(e.target.checked)}
+                  />
+                  특가로 등록
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={importingSearch || selectedIds.size === 0}
+                onClick={handleImportSelected}
+                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {importingSearch ? "추가 중..." : `선택한 ${selectedIds.size}개 추가`}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+              {searchResults.map((item) => {
+                const checked = selectedIds.has(item.productId);
+                return (
+                  <button
+                    key={item.productId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(item.productId)) next.delete(item.productId);
+                        else next.add(item.productId);
+                        return next;
+                      });
+                    }}
+                    className={`relative flex flex-col overflow-hidden rounded-xl border p-2 text-left transition ${
+                      checked
+                        ? "border-emerald-500 bg-emerald-500/10"
+                        : "border-zinc-800 bg-zinc-950/60 opacity-60"
+                    }`}
+                  >
+                    <span
+                      className={`absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full text-white ${
+                        checked ? "bg-emerald-500" : "bg-zinc-800"
+                      }`}
+                    >
+                      {checked && <Check className="h-3 w-3" />}
+                    </span>
+                    <img
+                      src={item.productImage}
+                      alt={item.productName}
+                      className="aspect-square w-full rounded-lg object-cover"
+                    />
+                    <div className="mt-2 line-clamp-2 text-[11px] text-zinc-200">
+                      {item.productName}
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] font-bold text-white">
+                      <span>{item.productPrice.toLocaleString()}원</span>
+                      {item.isRocket && <Rocket className="h-3 w-3 text-sky-400" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 4. Categories */}
+      <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="text-sm font-bold text-white">카테고리 관리</div>
+        <div className="flex flex-wrap gap-2">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => handleToggleCategory(cat)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                cat.isActive
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={handleCreateCategory} className="flex flex-wrap gap-2 pt-1">
+          <input
+            type="text"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            required
+            placeholder="새 카테고리명"
+            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
+          />
+          <input
+            type="text"
+            value={newCatSlug}
+            onChange={(e) => setNewCatSlug(e.target.value)}
+            required
+            placeholder="영문 slug (예: perfume)"
+            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            추가
+          </button>
+        </form>
+      </div>
+
+      {/* 5. Registered Products */}
+      <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-bold text-white">등록된 상품 ({products.length}개)</div>
+        </div>
+        {products.length === 0 ? (
+          <div className="py-10 text-center text-xs text-zinc-500">등록된 상품이 없습니다.</div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-zinc-800/80">
+            <table className="w-full min-w-[740px] text-left text-xs">
+              <thead className="border-b border-zinc-800 bg-zinc-950/80 text-zinc-400">
+                <tr>
+                  <th className="px-3 py-2.5">상품</th>
+                  <th className="px-3 py-2.5">카테고리</th>
+                  <th className="px-3 py-2.5 text-right">가격</th>
+                  <th className="px-3 py-2.5 text-right">클릭</th>
+                  <th className="px-3 py-2.5 text-center">특가 / 고정 / 노출</th>
+                  <th className="px-3 py-2.5 text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/60 bg-zinc-950/30">
+                {products.map((p) => (
+                  <tr key={p.id} className="hover:bg-zinc-900/50">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        {p.imageUrl ? (
+                          <img
+                            src={p.imageUrl}
+                            alt={p.title}
+                            className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div className="h-10 w-10 shrink-0 rounded-lg bg-zinc-800" />
+                        )}
+                        <a
+                          href={p.affiliateUrl}
+                          target="_blank"
+                          rel="nofollow sponsored noopener noreferrer"
+                          className="line-clamp-2 max-w-[260px] text-zinc-100 hover:text-rose-300"
+                        >
+                          {p.title}
+                        </a>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-zinc-400">
+                      {p.categoryName}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-white">
+                      {p.price > 0 ? `${p.price.toLocaleString()}원` : "-"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-sky-300">
+                      {p.clickCount.toLocaleString()}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-center">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePatchProduct(p.id, { isDeal: !p.isDeal })}
+                          title="특가 토글"
+                          className={`rounded-lg border p-1.5 transition ${
+                            p.isDeal
+                              ? "border-rose-500/50 bg-rose-500/20 text-rose-300"
+                              : "border-zinc-800 text-zinc-500 hover:text-zinc-300"
+                          }`}
+                        >
+                          <Flame className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePatchProduct(p.id, { isPinned: !p.isPinned })}
+                          title="고정 토글"
+                          className={`rounded-lg border p-1.5 transition ${
+                            p.isPinned
+                              ? "border-amber-500/50 bg-amber-500/20 text-amber-300"
+                              : "border-zinc-800 text-zinc-500 hover:text-zinc-300"
+                          }`}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePatchProduct(p.id, { isVisible: !p.isVisible })}
+                          title="노출 토글"
+                          className={`rounded-lg border p-1.5 transition ${
+                            p.isVisible
+                              ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                              : "border-zinc-800 text-zinc-500 hover:text-zinc-300"
+                          }`}
+                        >
+                          {p.isVisible ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProduct(p.id)}
+                        className="rounded-lg border border-zinc-800 p-1.5 text-zinc-500 hover:border-rose-500/40 hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

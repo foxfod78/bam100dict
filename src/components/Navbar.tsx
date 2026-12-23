@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Sparkles, LogOut, ShieldCheck, User as UserIcon, Menu, X } from "lucide-react";
+import { BookOpen, Sparkles, ShoppingBag, LogOut, ShieldCheck, User as UserIcon, Menu, X } from "lucide-react";
 
 interface NavbarUser {
   id: string;
@@ -50,12 +50,19 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             <Link href="/consult" className="text-zinc-200 transition hover:text-rose-400">
               밤의 상담소
             </Link>
+            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
+              고객센터
+            </Link>
             <Link href="/quiz" className="flex items-center gap-1 text-zinc-200 transition hover:text-rose-400">
               <Sparkles className="h-3.5 w-3.5 text-amber-400" />
               밤의 퀴즈
             </Link>
-            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
-              고객센터
+            <Link
+              href="/shopping"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-600 to-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm shadow-rose-900/40 transition hover:brightness-110 active:scale-95"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" />
+              밤의 쇼핑
             </Link>
           </nav>
         </div>
@@ -170,6 +177,14 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               className="rounded-lg px-3 py-2 text-amber-300 hover:bg-zinc-900"
             >
               밤의 퀴즈
+            </Link>
+            <Link
+              href="/shopping"
+              onClick={() => setMobileOpen(false)}
+              className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 px-3 py-2.5 text-xs font-bold text-white"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" />
+              밤의 쇼핑
             </Link>
             <Link
               href="/support"

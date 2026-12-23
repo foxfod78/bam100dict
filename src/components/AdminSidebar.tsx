@@ -21,6 +21,7 @@ import {
   Bell,
   Bot,
   BarChart3,
+  ShoppingBag,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -264,6 +265,18 @@ export function AdminSidebar({
           >
             <Bot className="h-4 w-4" />
             자동 활동 봇
+          </Link>
+          <Link
+            href="/admin/shopping"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/shopping")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4" />
+            밤의 쇼핑 관리
           </Link>
           <Link
             href="/admin/reports"

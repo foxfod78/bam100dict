@@ -21,6 +21,7 @@ function buildStaticRoutes(now: Date): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/guides`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/consult`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/quiz`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/shopping`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${BASE_URL}/support`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
     { url: `${BASE_URL}/support/notices`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
     { url: `${BASE_URL}/support/faq`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },

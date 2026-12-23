@@ -249,6 +249,25 @@ export function AdminReportViewer({ initialReport }: { initialReport: DailyRepor
         </div>
       </div>
 
+      {/* Shopping Summary Card */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-500/25 bg-rose-950/20 px-5 py-3.5 text-xs">
+        <div className="font-bold text-white">밤의 쇼핑 (해당일)</div>
+        <div className="flex flex-wrap items-center gap-6">
+          <div>
+            <span className="text-zinc-400">조회수</span>{" "}
+            <strong className="ml-1 text-base text-white">
+              {report.shopping.views.toLocaleString()}
+            </strong>
+          </div>
+          <div>
+            <span className="text-zinc-400">상품 클릭수</span>{" "}
+            <strong className="ml-1 text-base text-rose-300">
+              {report.shopping.clicks.toLocaleString()}
+            </strong>
+          </div>
+        </div>
+      </div>
+
       {/* Board Usage Table */}
       <div className="space-y-2">
         <h2 className="text-sm font-bold text-white">콘텐츠 이용 현황 (해당일)</h2>
