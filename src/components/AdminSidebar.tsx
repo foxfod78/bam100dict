@@ -20,6 +20,7 @@ import {
   BookOpenCheck,
   Bell,
   Bot,
+  BarChart3,
 } from "lucide-react";
 
 export function AdminSidebar({
@@ -263,6 +264,18 @@ export function AdminSidebar({
           >
             <Bot className="h-4 w-4" />
             자동 활동 봇
+          </Link>
+          <Link
+            href="/admin/reports"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/reports")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" />
+            일일 리포트
           </Link>
         </div>
       </nav>
