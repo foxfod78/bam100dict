@@ -10,3 +10,178 @@ body {
   color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
 }
+
+/* Dark theme for Quill editor (밤의 칼럼) */
+.bam-quill-wrapper .ql-toolbar.ql-snow {
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.bam-quill-wrapper .ql-container.ql-snow {
+  background-color: #09090b;
+  border: 1px solid #3f3f46;
+  border-top: 0;
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+  color: #f4f4f5;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  min-height: 340px;
+}
+
+.bam-quill-wrapper .ql-editor {
+  min-height: 340px;
+  line-height: 1.75;
+  padding: 1rem 1.125rem;
+}
+
+.bam-quill-wrapper .ql-editor.ql-blank::before {
+  color: #71717a;
+  font-style: normal;
+}
+
+.bam-quill-wrapper .ql-snow .ql-stroke {
+  stroke: #d4d4d8;
+}
+
+.bam-quill-wrapper .ql-snow .ql-fill,
+.bam-quill-wrapper .ql-snow .ql-stroke.ql-fill {
+  fill: #d4d4d8;
+}
+
+.bam-quill-wrapper .ql-snow .ql-picker {
+  color: #d4d4d8;
+}
+
+.bam-quill-wrapper .ql-snow .ql-picker-options {
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+  color: #f4f4f5;
+}
+
+.bam-quill-wrapper .ql-snow.ql-toolbar button:hover .ql-stroke,
+.bam-quill-wrapper .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+.bam-quill-wrapper .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
+.bam-quill-wrapper .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-stroke {
+  stroke: #fb7185;
+}
+
+.bam-quill-wrapper .ql-snow.ql-toolbar button:hover .ql-fill,
+.bam-quill-wrapper .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: #fb7185;
+}
+
+.bam-quill-wrapper .ql-snow.ql-toolbar .ql-picker-label:hover,
+.bam-quill-wrapper .ql-snow.ql-toolbar .ql-picker-item:hover,
+.bam-quill-wrapper .ql-snow.ql-toolbar .ql-picker-item.ql-selected {
+  color: #fb7185;
+}
+
+/* Rich text rendering for 밤의 칼럼 articles */
+.guide-rich-content {
+  color: #e4e4e7;
+  font-size: 0.95rem;
+  line-height: 1.85;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.guide-rich-content h1,
+.guide-rich-content h2 {
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(63, 63, 70, 0.7);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.guide-rich-content h3,
+.guide-rich-content h4 {
+  margin-top: 1.4rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #fda4af;
+  line-height: 1.45;
+}
+
+.guide-rich-content p {
+  margin-bottom: 0.85rem;
+}
+
+.guide-rich-content strong,
+.guide-rich-content b {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.guide-rich-content ul {
+  list-style-type: disc;
+  margin: 0.65rem 0 1rem 1.35rem;
+  padding-left: 0.25rem;
+}
+
+.guide-rich-content ol {
+  list-style-type: decimal;
+  margin: 0.65rem 0 1rem 1.35rem;
+  padding-left: 0.25rem;
+}
+
+.guide-rich-content li {
+  margin-bottom: 0.35rem;
+}
+
+.guide-rich-content blockquote {
+  margin: 1rem 0;
+  padding: 0.85rem 1.1rem;
+  border-left: 3px solid #f43f5e;
+  background-color: rgba(244, 63, 94, 0.08);
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: #f4f4f5;
+}
+
+.guide-rich-content a {
+  color: #fda4af;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.guide-rich-content a:hover {
+  color: #fecdd3;
+}
+
+.guide-rich-content hr {
+  margin: 1.75rem 0;
+  border: 0;
+  border-top: 1px solid rgba(63, 63, 70, 0.7);
+}
+
+.guide-rich-content .ql-size-small {
+  font-size: 0.82rem;
+}
+
+.guide-rich-content .ql-size-large {
+  font-size: 1.2rem;
+}
+
+.guide-rich-content .ql-size-huge {
+  font-size: 1.45rem;
+}
+
+.guide-rich-content .ql-align-center {
+  text-align: center;
+}
+
+.guide-rich-content .ql-align-right {
+  text-align: right;
+}
+
+.guide-rich-content .ql-align-justify {
+  text-align: justify;
+}

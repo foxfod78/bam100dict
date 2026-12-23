@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Image as ImageIcon, Upload, X } from "lucide-react";
+import { QuillEditor } from "@/components/QuillEditor";
 
 interface FormUser {
   id: string;
@@ -94,7 +95,7 @@ export function GuideForm({ user }: { user: FormUser }) {
         <div>
           <h1 className="text-xl font-bold text-white sm:text-2xl">밤의 칼럼 작성</h1>
           <p className="mt-1 text-xs text-zinc-400">
-            HTML 태그는 사용할 수 없으며, 순수 텍스트와 줄바꿈만 작성 가능합니다.
+            제목(H2/H3), 글자 크기, 굵게, 불릿·번호 목록, 인용구, 링크를 자유롭게 활용할 수 있습니다.
           </p>
         </div>
 
@@ -122,16 +123,11 @@ export function GuideForm({ user }: { user: FormUser }) {
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold text-zinc-300">내용 *</label>
-          <textarea
+          <QuillEditor
             value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={12}
-            maxLength={10000}
-            required
-            placeholder="유익한 성인 지식과 가이드를 작성해주세요. (HTML 태그 불가, 줄바꿈 가능)"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 text-sm leading-relaxed text-white outline-none focus:border-rose-500"
+            onChange={setContent}
+            placeholder="유익한 성인 지식과 칼럼을 작성해 주세요."
           />
-          <div className="mt-1 text-right text-[11px] text-zinc-500">{content.length} / 10000</div>
         </div>
 
         {user.role === "ADMIN" && (

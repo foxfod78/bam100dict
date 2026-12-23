@@ -4,7 +4,25 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
+import { QuillEditor } from "@/components/QuillEditor";
 import { ShareButton } from "@/components/ShareButton";
+
+function looksLikeHtml(value: string): boolean {
+  return /<\/?(p|br|h[1-4]|strong|b|em|i|u|s|blockquote|ul|ol|li|a|span|hr)\b[^>]*>/i.test(
+    value
+  );
+}
+
+function legacyTextToHtml(text: string): string {
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return escaped
+    .split(/\n{2,}/)
+    .map((block) => `<p>${block.replace(/\n/g, "<br />")}</p>`)
+    .join("");
+}
 import {
   ArrowLeft,
   CornerDownRight,
@@ -442,13 +460,10 @@ export function GuideDetailClient({
               required
               className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-rose-500"
             />
-            <textarea
+            <QuillEditor
               value={editContent}
-              onChange={(e) => setEditContent(e.target.value)}
-              rows={12}
-              maxLength={10000}
-              required
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-3 text-sm leading-relaxed text-white outline-none focus:border-rose-500"
+              onChange={setEditContent}
+              placeholder="칼럼 내용을 수정해 주세요."
             />
             {isAdmin && (
               <div className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
@@ -539,7 +554,9 @@ export function GuideDetailClient({
                     type="button"
                     onClick={() => {
                       setEditTitle(post.title);
-                      setEditContent(post.content);
+                      setEditContent(
+                        looksLikeHtml(post.content) ? post.content : legacyTextToHtml(post.content)
+                      );
                       setEditImageUrl(post.imageUrl || "");
                       setIsEditingPost(true);
                     }}
@@ -562,9 +579,16 @@ export function GuideDetailClient({
               </div>
             )}
 
-            <div className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-200 sm:text-[15px]">
-              <PlainTextWithLinks text={post.content} />
-            </div>
+            {looksLikeHtml(post.content) ? (
+              <div
+                className="guide-rich-content mt-6"
+                dangerouslySetInnerHTML={{ __html: post.content }}
+              />
+            ) : (
+              <div className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-200 sm:text-[15px]">
+                <PlainTextWithLinks text={post.content} />
+              </div>
+            )}
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 border-t border-zinc-800/80 pt-6">
               <button

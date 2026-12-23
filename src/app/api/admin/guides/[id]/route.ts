@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
+import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
 
 export async function PATCH(
   req: Request,
@@ -38,8 +39,8 @@ export async function PATCH(
       data.title = title;
     }
     if (typeof body.content === "string") {
-      const content = normalizePlainText(body.content);
-      if (!content || content.length > 10000 || containsHtmlTag(content)) {
+      const content = sanitizeGuideHtml(body.content);
+      if (!stripHtmlToText(content) || content.length > 40000) {
         return NextResponse.json({ error: "유효하지 않은 내용입니다." }, { status: 400 });
       }
       data.content = content;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
+import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
 
 export async function GET(
   _req: Request,
@@ -98,7 +99,8 @@ export async function PATCH(
 
     const body = await req.json();
     const title = normalizePlainText(String(body.title ?? ""));
-    const content = normalizePlainText(String(body.content ?? ""));
+    const content = sanitizeGuideHtml(String(body.content ?? ""));
+    const plainContent = stripHtmlToText(content);
 
     if (!title || title.length > 120) {
       return NextResponse.json(
@@ -106,15 +108,15 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    if (!content || content.length > 10000) {
+    if (containsHtmlTag(title)) {
       return NextResponse.json(
-        { error: "내용은 1자 이상 10000자 이하로 입력해주세요." },
+        { error: "제목에는 HTML 태그를 사용할 수 없습니다." },
         { status: 400 }
       );
     }
-    if (containsHtmlTag(title) || containsHtmlTag(content)) {
+    if (!plainContent || content.length > 40000) {
       return NextResponse.json(
-        { error: "HTML 태그는 사용할 수 없습니다. 순수 텍스트와 줄바꿈만 입력해주세요." },
+        { error: "내용을 입력해 주세요. (최대 40,000자)" },
         { status: 400 }
       );
     }

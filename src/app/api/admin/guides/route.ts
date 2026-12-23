@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
+import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -49,20 +50,18 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const title = normalizePlainText(String(body.title ?? ""));
-    const content = normalizePlainText(String(body.content ?? ""));
+    const content = sanitizeGuideHtml(String(body.content ?? ""));
+    const plainContent = stripHtmlToText(content);
     const imageUrl =
       typeof body.imageUrl === "string" && body.imageUrl.trim() ? body.imageUrl.trim() : null;
     const isPinned = Boolean(body.isPinned);
     const isVisible = body.isVisible !== false;
 
-    if (!title || title.length > 120) {
+    if (!title || title.length > 120 || containsHtmlTag(title)) {
       return NextResponse.json({ error: "제목은 1~120자로 입력해주세요." }, { status: 400 });
     }
-    if (!content || content.length > 10000) {
-      return NextResponse.json({ error: "내용은 1~10000자로 입력해주세요." }, { status: 400 });
-    }
-    if (containsHtmlTag(title) || containsHtmlTag(content)) {
-      return NextResponse.json({ error: "HTML 태그는 사용할 수 없습니다." }, { status: 400 });
+    if (!plainContent || content.length > 40000) {
+      return NextResponse.json({ error: "내용을 입력해 주세요. (최대 40,000자)" }, { status: 400 });
     }
 
     const post = await prisma.guidePost.create({

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { GuideDetailClient } from "@/components/GuideDetailClient";
+import { isHtmlContent, sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export async function generateMetadata({
   if (!post || !post.isVisible) {
     return { title: "밤의 칼럼" };
   }
-  const desc = post.content.replace(/\s+/g, " ").trim().slice(0, 140);
+  const desc = stripHtmlToText(post.content).slice(0, 140);
   return {
     title: `${post.title} | 밤의 칼럼`,
     description: desc,
@@ -110,7 +111,7 @@ export default async function GuideDetailPage({
           id: post.id,
           seqNo: post.seqNo,
           title: post.title,
-          content: post.content,
+          content: isHtmlContent(post.content) ? sanitizeGuideHtml(post.content) : post.content,
           imageUrl: post.imageUrl,
           isPinned: post.isPinned,
           isVisible: post.isVisible,

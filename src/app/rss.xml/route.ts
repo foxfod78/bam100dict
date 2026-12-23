@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { stripHtmlToText } from "@/lib/html";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export async function GET() {
       ...guides.map((g) => ({
         title: `[밤의 칼럼] ${g.title}`,
         link: `${BASE_URL}/guides/${g.id}`,
-        description: g.content.replace(/\s+/g, " ").trim().slice(0, 200),
+        description: stripHtmlToText(g.content).slice(0, 200),
         pubDate: g.createdAt,
       })),
       ...stories.map((s) => ({
