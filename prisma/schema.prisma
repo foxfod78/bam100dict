@@ -110,6 +110,10 @@ model User {
   guideComments    GuideComment[]
   guidePostLikes   GuidePostLike[]
   guideCommentLikes GuideCommentLike[]
+  consultQuestions  ConsultQuestion[]
+  consultAnswers    ConsultAnswer[]
+  consultQuestionLikes ConsultQuestionLike[]
+  consultAnswerLikes   ConsultAnswerLike[]
   pushSubscriptions PushSubscription[]
 
   @@map("users")
@@ -772,4 +776,84 @@ model GuideCommentLike {
 
   @@unique([commentId, userId])
   @@map("guide_comment_likes")
+}
+
+model ConsultQuestion {
+  id               String   @id @default(cuid())
+  seqNo            Int      @unique @default(autoincrement()) @map("seq_no")
+  category         String   // "love" | "intimacy" | "health" | "work-life" | "finance" | "etc"
+  title            String
+  content          String
+  authorId         String   @map("author_id")
+  displayNickname  String   @map("display_nickname")
+  acceptedAnswerId String?  @map("accepted_answer_id")
+  isPinned         Boolean  @default(false) @map("is_pinned")
+  isVisible        Boolean  @default(true) @map("is_visible")
+  viewCount        Int      @default(0) @map("view_count")
+  likeCount        Int      @default(0) @map("like_count")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  author  User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  answers ConsultAnswer[]
+  likes   ConsultQuestionLike[]
+
+  @@index([isVisible, isPinned, seqNo])
+  @@index([category, isVisible])
+  @@index([authorId])
+  @@map("consult_questions")
+}
+
+model ConsultAnswer {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  parentId   String?  @map("parent_id")
+  authorId   String   @map("author_id")
+  content    String
+  isAccepted Boolean  @default(false) @map("is_accepted")
+  isVisible  Boolean  @default(true) @map("is_visible")
+  likeCount  Int      @default(0) @map("like_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  question ConsultQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  parent   ConsultAnswer?      @relation("ConsultAnswerReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  ConsultAnswer[]     @relation("ConsultAnswerReplies")
+  author   User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes    ConsultAnswerLike[]
+
+  @@index([questionId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([authorId])
+  @@map("consult_answers")
+}
+
+model ConsultQuestionLike {
+  id         String   @id @default(cuid())
+  questionId String   @map("question_id")
+  userId     String?  @map("user_id")
+  visitorKey String?  @map("visitor_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  question ConsultQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, userId])
+  @@unique([questionId, visitorKey])
+  @@map("consult_question_likes")
+}
+
+model ConsultAnswerLike {
+  id         String   @id @default(cuid())
+  answerId   String   @map("answer_id")
+  userId     String?  @map("user_id")
+  visitorKey String?  @map("visitor_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  answer ConsultAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  user   User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([answerId, userId])
+  @@unique([answerId, visitorKey])
+  @@map("consult_answer_likes")
 }

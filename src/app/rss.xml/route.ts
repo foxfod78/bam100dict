@@ -40,7 +40,7 @@ export async function GET() {
   }
 
   try {
-    const [terms, guides, stories] = await Promise.all([
+    const [terms, guides, stories, consults] = await Promise.all([
       prisma.term.findMany({
         where: { status: "APPROVED" },
         orderBy: [{ approvedAt: "desc" }, { createdAt: "desc" }],
@@ -58,6 +58,12 @@ export async function GET() {
         orderBy: { seqNo: "desc" },
         select: { id: true, title: true, content: true, createdAt: true },
         take: 30,
+      }),
+      prisma.consultQuestion.findMany({
+        where: { isVisible: true },
+        orderBy: { seqNo: "desc" },
+        select: { id: true, title: true, content: true, createdAt: true },
+        take: 25,
       }),
     ]);
 
@@ -78,6 +84,12 @@ export async function GET() {
         link: `${BASE_URL}/stories/${s.id}`,
         description: s.content.replace(/\s+/g, " ").trim().slice(0, 200),
         pubDate: s.createdAt,
+      })),
+      ...consults.map((c) => ({
+        title: `[밤의 상담소] ${c.title}`,
+        link: `${BASE_URL}/consult/${c.id}`,
+        description: c.content.replace(/\s+/g, " ").trim().slice(0, 200),
+        pubDate: c.createdAt,
       })),
       ...terms.map((t) => ({
         title: `${t.word} 뜻 · 의미`,

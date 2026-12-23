@@ -19,6 +19,7 @@ function buildStaticRoutes(now: Date): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/dictionary`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/stories`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/guides`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/consult`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/quiz`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${BASE_URL}/support`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
     { url: `${BASE_URL}/support/notices`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
@@ -39,7 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = buildStaticRoutes(new Date(nowMs));
 
   try {
-    const [terms, stories, guides, notices, quizzes] = await Promise.all([
+    const [terms, stories, guides, consults, notices, quizzes] = await Promise.all([
       prisma.term.findMany({
         where: { status: "APPROVED" },
         select: { id: true, updatedAt: true },
@@ -51,6 +52,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         orderBy: { createdAt: "desc" },
       }),
       prisma.guidePost.findMany({
+        where: { isVisible: true },
+        select: { id: true, updatedAt: true },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.consultQuestion.findMany({
         where: { isVisible: true },
         select: { id: true, updatedAt: true },
         orderBy: { createdAt: "desc" },
@@ -92,6 +98,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: g.updatedAt,
         changeFrequency: "weekly" as const,
         priority: 0.85,
+      })),
+      ...consults.map((c) => ({
+        url: `${BASE_URL}/consult/${c.id}`,
+        lastModified: c.updatedAt,
+        changeFrequency: "daily" as const,
+        priority: 0.8,
       })),
       ...notices.map((n) => ({
         url: `${BASE_URL}/support/notices/${n.id}`,

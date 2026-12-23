@@ -170,6 +170,18 @@ export function AdminSidebar({
             밤의 칼럼 관리
           </Link>
           <Link
+            href="/admin/consult"
+            onClick={() => setMobileOpen(false)}
+            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
+              pathname.startsWith("/admin/consult")
+                ? "bg-rose-600 text-white"
+                : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            }`}
+          >
+            <HelpCircle className="h-4 w-4" />
+            밤의 상담소 관리
+          </Link>
+          <Link
             href="/admin/comments"
             onClick={() => setMobileOpen(false)}
             className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-semibold transition ${
