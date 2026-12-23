@@ -140,14 +140,6 @@ export function ShoppingClient({
 
   return (
     <div className="space-y-6">
-      {/* Coupang Partners Disclosure (clearly visible, calm styling) */}
-      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-2.5 text-center text-xs text-zinc-300">
-        이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
-        <span className="ml-2 hidden text-zinc-500 sm:inline">
-          · 가격 및 재고는 쿠팡 기준과 다를 수 있습니다.
-        </span>
-      </div>
-
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -160,6 +152,14 @@ export function ShoppingClient({
           </p>
         </div>
         <span className="text-xs text-zinc-500">전체 {products.length.toLocaleString()}개 상품</span>
+      </div>
+
+      {/* Coupang Partners Disclosure (clearly visible, calm styling) */}
+      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-2.5 text-center text-xs text-zinc-300">
+        이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+        <span className="ml-2 hidden text-zinc-500 sm:inline">
+          · 가격 및 재고는 쿠팡 기준과 다를 수 있습니다.
+        </span>
       </div>
 
       {/* Special Deals Section */}
