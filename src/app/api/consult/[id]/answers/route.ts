@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
 import { awardUserXp, CONSULT_XP } from "@/lib/consult";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   req: Request,
@@ -20,7 +21,7 @@ export async function POST(
 
     const question = await prisma.consultQuestion.findUnique({
       where: { id },
-      select: { id: true, isVisible: true },
+      select: { id: true, title: true, authorId: true, isVisible: true },
     });
     if (!question || !question.isVisible) {
       return NextResponse.json({ error: "질문을 찾을 수 없습니다." }, { status: 404 });
@@ -38,14 +39,16 @@ export async function POST(
       );
     }
 
+    let parentAuthorId: string | null = null;
     if (parentId) {
       const parent = await prisma.consultAnswer.findUnique({
         where: { id: parentId },
-        select: { id: true, questionId: true, parentId: true },
+        select: { id: true, questionId: true, parentId: true, authorId: true },
       });
       if (!parent || parent.questionId !== id || parent.parentId !== null) {
         return NextResponse.json({ error: "유효하지 않은 답변 대상입니다." }, { status: 400 });
       }
+      parentAuthorId = parent.authorId;
     }
 
     const answer = await prisma.consultAnswer.create({
@@ -64,6 +67,31 @@ export async function POST(
 
     if (!parentId) {
       await awardUserXp(user.id, CONSULT_XP.ANSWER, "밤의 상담소 답변 등록");
+    }
+
+    if (question.authorId !== user.id) {
+      void sendPushToUser(
+        question.authorId,
+        {
+          title: parentId
+            ? "[밤의 상담소] 질문에 새 댓글이 달렸습니다"
+            : "[밤의 상담소] 새 답변이 등록되었습니다",
+          body: `${user.nickname}: "${question.title}" — ${content}`,
+          url: `/consult/${question.id}`,
+        },
+        "comment"
+      );
+    }
+    if (parentAuthorId && parentAuthorId !== user.id && parentAuthorId !== question.authorId) {
+      void sendPushToUser(
+        parentAuthorId,
+        {
+          title: "[밤의 상담소] 내 답변에 댓글이 달렸습니다",
+          body: `${user.nickname}: ${content}`,
+          url: `/consult/${question.id}`,
+        },
+        "comment"
+      );
     }
 
     return NextResponse.json(

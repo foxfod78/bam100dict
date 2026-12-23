@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { attachVisitorCookie, getOrCreateStoryVisitorKey } from "@/lib/story-server";
 import { logAnalyticsEvent } from "@/lib/analytics";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   _req: Request,
@@ -56,6 +57,18 @@ export async function POST(
       liked = true;
       likeCount = post.likeCount + 1;
       await logAnalyticsEvent("STORY_LIKE", id);
+      if (post.authorId && post.authorId !== user?.id) {
+        const actorLabel = user ? user.nickname : "누군가";
+        void sendPushToUser(
+          post.authorId,
+          {
+            title: "[밤의 이야기] 좋아요를 받았습니다",
+            body: `${actorLabel}님이 "${post.title}" 글에 좋아요를 눌렀습니다.`,
+            url: `/stories/${post.id}`,
+          },
+          "like"
+        );
+      }
     }
 
     const res = NextResponse.json({ liked, likeCount });

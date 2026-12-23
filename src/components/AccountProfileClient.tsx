@@ -47,6 +47,11 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
   const [iosNeedsHomeScreen, setIosNeedsHomeScreen] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
   const [pushMsg, setPushMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [pushPrefs, setPushPrefs] = useState<{ comment: boolean; like: boolean }>({
+    comment: true,
+    like: true,
+  });
+  const [pushPrefsSaving, setPushPrefsSaving] = useState<"comment" | "like" | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -55,6 +60,18 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
       const iosFallback = isIosSafariWithoutStandalone();
       if (!mounted) return;
       setIosNeedsHomeScreen(iosFallback);
+
+      fetch("/api/push/preferences")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (mounted && data?.preferences) {
+            setPushPrefs({
+              comment: Boolean(data.preferences.comment),
+              like: Boolean(data.preferences.like),
+            });
+          }
+        })
+        .catch(() => {});
 
       if (!isWebPushSupported()) {
         setPushSupported(false);
@@ -142,6 +159,44 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
       }
     } finally {
       setPushLoading(false);
+    }
+  }
+
+  async function handleTogglePushPref(key: "comment" | "like") {
+    if (pushPrefsSaving) return;
+    const nextValue = !pushPrefs[key];
+    setPushPrefsSaving(key);
+    setPushMsg(null);
+    setPushPrefs((prev) => ({ ...prev, [key]: nextValue }));
+
+    try {
+      const res = await fetch("/api/push/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: nextValue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPushPrefs((prev) => ({ ...prev, [key]: !nextValue }));
+        setPushMsg({ type: "err", text: data.error || "세부 알림 설정 저장에 실패했습니다." });
+        return;
+      }
+      if (data.preferences) {
+        setPushPrefs({
+          comment: Boolean(data.preferences.comment),
+          like: Boolean(data.preferences.like),
+        });
+      }
+      const label = key === "comment" ? "댓글·답변 알림" : "좋아요 알림";
+      setPushMsg({
+        type: "ok",
+        text: `${label}이 ${nextValue ? "ON" : "OFF"}로 저장되었습니다.`,
+      });
+    } catch {
+      setPushPrefs((prev) => ({ ...prev, [key]: !nextValue }));
+      setPushMsg({ type: "err", text: "세부 알림 설정 저장 중 오류가 발생했습니다." });
+    } finally {
+      setPushPrefsSaving(null);
     }
   }
 
@@ -450,6 +505,78 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
               </span>
             </div>
           )}
+        </div>
+
+        <div className="grid gap-3 pt-1 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-white">댓글 · 답변 알림</div>
+              <div className="mt-0.5 text-[11px] text-zinc-400">
+                내 글/질문에 댓글·대댓글·답변·채택 시
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pushPrefs.comment}
+              aria-label="댓글·답변 알림 켜기/끄기"
+              disabled={pushPrefsSaving === "comment"}
+              onClick={() => handleTogglePushPref("comment")}
+              className={`relative inline-flex h-7 w-[60px] shrink-0 items-center rounded-full border px-0.5 text-[10px] font-bold transition disabled:opacity-50 ${
+                pushPrefs.comment
+                  ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-400"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full shadow transition ${
+                  pushPrefs.comment ? "translate-x-[32px] bg-emerald-400" : "translate-x-0 bg-zinc-500"
+                }`}
+              />
+              <span
+                className={`pointer-events-none absolute text-[9px] font-bold ${
+                  pushPrefs.comment ? "left-2 text-emerald-200" : "right-1.5 text-zinc-400"
+                }`}
+              >
+                {pushPrefs.comment ? "ON" : "OFF"}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-white">좋아요 알림</div>
+              <div className="mt-0.5 text-[11px] text-zinc-400">
+                내 글·댓글·질문·답변에 좋아요가 달릴 시
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pushPrefs.like}
+              aria-label="좋아요 알림 켜기/끄기"
+              disabled={pushPrefsSaving === "like"}
+              onClick={() => handleTogglePushPref("like")}
+              className={`relative inline-flex h-7 w-[60px] shrink-0 items-center rounded-full border px-0.5 text-[10px] font-bold transition disabled:opacity-50 ${
+                pushPrefs.like
+                  ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-400"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full shadow transition ${
+                  pushPrefs.like ? "translate-x-[32px] bg-emerald-400" : "translate-x-0 bg-zinc-500"
+                }`}
+              />
+              <span
+                className={`pointer-events-none absolute text-[9px] font-bold ${
+                  pushPrefs.like ? "left-2 text-emerald-200" : "right-1.5 text-zinc-400"
+                }`}
+              >
+                {pushPrefs.like ? "ON" : "OFF"}
+              </span>
+            </button>
+          </div>
         </div>
 
         {pushMsg && (

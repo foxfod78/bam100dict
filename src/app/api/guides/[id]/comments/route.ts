@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   req: Request,
@@ -40,6 +41,7 @@ export async function POST(
       );
     }
 
+    let parentAuthorId: string | null = null;
     if (parentId) {
       const parent = await prisma.guideComment.findUnique({ where: { id: parentId } });
       if (!parent || parent.postId !== postId || !parent.isVisible) {
@@ -51,6 +53,7 @@ export async function POST(
           { status: 400 }
         );
       }
+      parentAuthorId = parent.authorId;
     }
 
     const comment = await prisma.guideComment.create({
@@ -66,6 +69,29 @@ export async function POST(
         },
       },
     });
+
+    if (post.authorId !== user.id) {
+      void sendPushToUser(
+        post.authorId,
+        {
+          title: "[밤의 칼럼] 새 댓글이 달렸습니다",
+          body: `${user.nickname}: "${post.title}" — ${content}`,
+          url: `/guides/${post.id}`,
+        },
+        "comment"
+      );
+    }
+    if (parentAuthorId && parentAuthorId !== user.id && parentAuthorId !== post.authorId) {
+      void sendPushToUser(
+        parentAuthorId,
+        {
+          title: "[밤의 칼럼] 내 댓글에 답글이 달렸습니다",
+          body: `${user.nickname}: ${content}`,
+          url: `/guides/${post.id}`,
+        },
+        "comment"
+      );
+    }
 
     return NextResponse.json(
       {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { logAnalyticsEvent } from "@/lib/analytics";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   _req: Request,
@@ -49,6 +50,17 @@ export async function POST(
       liked = true;
       likeCount = comment.likeCount + 1;
       await logAnalyticsEvent("GUIDE_COMMENT_LIKE", commentId);
+      if (comment.authorId !== user.id) {
+        void sendPushToUser(
+          comment.authorId,
+          {
+            title: "[밤의 칼럼] 댓글이 좋아요를 받았습니다",
+            body: `${user.nickname}님이 회원님의 댓글에 좋아요를 눌렀습니다: ${comment.content}`,
+            url: `/guides/${comment.postId}`,
+          },
+          "like"
+        );
+      }
     }
 
     return NextResponse.json({ liked, likeCount });

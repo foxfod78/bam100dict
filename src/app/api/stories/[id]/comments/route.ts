@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
 import { containsHtmlTag, isValidGuestPin, normalizePlainText } from "@/lib/story";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   req: Request,
@@ -34,6 +35,7 @@ export async function POST(
       );
     }
 
+    let parentAuthorId: string | null = null;
     if (parentId) {
       const parent = await prisma.storyComment.findUnique({ where: { id: parentId } });
       if (!parent || parent.postId !== postId || !parent.isVisible) {
@@ -45,6 +47,7 @@ export async function POST(
           { status: 400 }
         );
       }
+      parentAuthorId = parent.authorId;
     }
 
     let guestPasswordHash: string | null = null;
@@ -72,6 +75,31 @@ export async function POST(
         },
       },
     });
+
+    const actorLabel = user ? user.nickname : "익명의 밤손님";
+    const actorId = user?.id ?? null;
+    if (post.authorId && post.authorId !== actorId) {
+      void sendPushToUser(
+        post.authorId,
+        {
+          title: `[밤의 이야기] 새 댓글이 달렸습니다`,
+          body: `${actorLabel}: "${post.title}" — ${content}`,
+          url: `/stories/${post.id}`,
+        },
+        "comment"
+      );
+    }
+    if (parentAuthorId && parentAuthorId !== actorId && parentAuthorId !== post.authorId) {
+      void sendPushToUser(
+        parentAuthorId,
+        {
+          title: `[밤의 이야기] 내 댓글에 답글이 달렸습니다`,
+          body: `${actorLabel}: ${content}`,
+          url: `/stories/${post.id}`,
+        },
+        "comment"
+      );
+    }
 
     return NextResponse.json(
       {

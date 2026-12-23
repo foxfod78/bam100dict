@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { attachVisitorCookie, getOrCreateStoryVisitorKey } from "@/lib/story-server";
 import { logAnalyticsEvent } from "@/lib/analytics";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   _req: Request,
@@ -12,7 +13,7 @@ export async function POST(
     const { id } = await context.params;
     const question = await prisma.consultQuestion.findUnique({
       where: { id },
-      select: { id: true, isVisible: true, likeCount: true },
+      select: { id: true, title: true, authorId: true, isVisible: true, likeCount: true },
     });
     if (!question || !question.isVisible) {
       return NextResponse.json({ error: "질문을 찾을 수 없습니다." }, { status: 404 });
@@ -59,6 +60,18 @@ export async function POST(
       liked = true;
       likeCount = updated.likeCount;
       await logAnalyticsEvent("CONSULT_LIKE", id);
+      if (question.authorId !== user?.id) {
+        const actorLabel = user ? user.nickname : "누군가";
+        void sendPushToUser(
+          question.authorId,
+          {
+            title: "[밤의 상담소] 질문이 공감을 받았습니다",
+            body: `${actorLabel}님이 "${question.title}" 질문에 좋아요를 눌렀습니다.`,
+            url: `/consult/${question.id}`,
+          },
+          "like"
+        );
+      }
     }
 
     const res = NextResponse.json({ liked, likeCount });

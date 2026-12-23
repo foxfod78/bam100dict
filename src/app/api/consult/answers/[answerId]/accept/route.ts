@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { awardUserXp, CONSULT_XP } from "@/lib/consult";
+import { sendPushToUser } from "@/lib/push";
 
 export async function POST(
   _req: Request,
@@ -18,7 +19,7 @@ export async function POST(
       where: { id: answerId },
       include: {
         question: {
-          select: { id: true, authorId: true, acceptedAnswerId: true },
+          select: { id: true, title: true, authorId: true, acceptedAnswerId: true },
         },
       },
     });
@@ -55,6 +56,15 @@ export async function POST(
 
     if (answer.authorId !== answer.question.authorId) {
       await awardUserXp(answer.authorId, CONSULT_XP.ACCEPTED, "밤의 상담소 답변 채택");
+      void sendPushToUser(
+        answer.authorId,
+        {
+          title: "[밤의 상담소] 내 답변이 채택되었습니다!",
+          body: `"${answer.question.title}" 질문에서 채택되어 +${CONSULT_XP.ACCEPTED} XP를 받았습니다.`,
+          url: `/consult/${answer.question.id}`,
+        },
+        "comment"
+      );
     }
 
     return NextResponse.json({ ok: true, acceptedAnswerId: answer.id });
