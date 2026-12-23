@@ -2,21 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellRing, Download, Share, Smartphone, X } from "lucide-react";
+import {
+  getActivePushSubscription,
+  isWebPushSupported,
+  subscribeWebPush,
+  unsubscribeWebPush,
+} from "@/lib/web-push-client";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
 }
 
 export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: boolean }) {
@@ -67,18 +62,26 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
 
     // Check Web Push support & existing subscription
-    if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+    if (isWebPushSupported()) {
       setPushSupported(true);
-      navigator.serviceWorker.ready
-        .then((reg) => reg.pushManager.getSubscription())
+      getActivePushSubscription()
         .then((sub) => {
-          if (sub) setPushSubscribed(true);
+          setPushSubscribed(Boolean(sub));
         })
         .catch(() => {});
     }
 
+    const onPushChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ subscribed?: boolean }>).detail;
+      if (typeof detail?.subscribed === "boolean") {
+        setPushSubscribed(detail.subscribed);
+      }
+    };
+    window.addEventListener("push-subscription-changed", onPushChanged);
+
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("push-subscription-changed", onPushChanged);
     };
   }, []);
 
@@ -111,53 +114,30 @@ export function MobilePwaBanner({ initiallyVerified }: { initiallyVerified: bool
     if (!pushSupported || pushLoading) return;
     setPushLoading(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const existing = await reg.pushManager.getSubscription();
-
-      if (existing) {
-        await existing.unsubscribe();
-        await fetch("/api/push/subscribe", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ endpoint: existing.endpoint }),
-        });
-        setPushSubscribed(false);
-        showToast("푸시 알림이 해제되었습니다.");
+      if (pushSubscribed) {
+        const ok = await unsubscribeWebPush();
+        if (ok) {
+          setPushSubscribed(false);
+          showToast("푸시 알림이 해제되었습니다.");
+        } else {
+          showToast("알림 해제 중 오류가 발생했습니다.");
+        }
         return;
       }
 
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        showToast("브라우저 알림 권한이 차단되어 있습니다.");
-        return;
-      }
-
-      const vapidRes = await fetch("/api/push/vapid");
-      const vapidData = await vapidRes.json();
-      if (!vapidRes.ok || !vapidData.publicKey) {
-        showToast("알림 설정을 불러오지 못했습니다.");
-        return;
-      }
-
-      const subscription = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidData.publicKey),
-      });
-
-      const subRes = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subscription }),
-      });
-
-      if (subRes.ok) {
+      const result = await subscribeWebPush();
+      if (result.ok) {
         setPushSubscribed(true);
         showToast("알림 설정 완료! 새 소식을 푸시로 받아보실 수 있어요.");
-      } else {
+      } else if (result.reason === "denied") {
+        showToast("브라우저 알림 권한이 차단되어 있습니다.");
+      } else if (result.reason === "vapid_error") {
+        showToast("알림 설정을 불러오지 못했습니다.");
+      } else if (result.reason === "server_error") {
         showToast("알림 등록 중 오류가 발생했습니다.");
+      } else {
+        showToast("이 기기/브라우저에서는 푸시 알림을 사용할 수 없습니다.");
       }
-    } catch {
-      showToast("이 기기/브라우저에서는 푸시 알림을 사용할 수 없습니다.");
     } finally {
       setPushLoading(false);
     }

@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Trash2, Upload, User as UserIcon } from "lucide-react";
+import { Bell, BellOff, BellRing, KeyRound, Trash2, Upload, User as UserIcon } from "lucide-react";
+import {
+  getActivePushSubscription,
+  isIosSafariWithoutStandalone,
+  isWebPushSupported,
+  subscribeWebPush,
+  syncPushSubscriptionToServer,
+  unsubscribeWebPush,
+} from "@/lib/web-push-client";
 
 interface ProfileUser {
   id: string;
@@ -30,6 +38,112 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPw, setSavingPw] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  // Push Notification (PC Web & Mobile Web)
+  const [pushChecking, setPushChecking] = useState(true);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [iosNeedsHomeScreen, setIosNeedsHomeScreen] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushMsg, setPushMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function checkPushState() {
+      const iosFallback = isIosSafariWithoutStandalone();
+      if (!mounted) return;
+      setIosNeedsHomeScreen(iosFallback);
+
+      if (!isWebPushSupported()) {
+        setPushSupported(false);
+        setPushPermission("unsupported");
+        setPushChecking(false);
+        return;
+      }
+
+      setPushSupported(true);
+      setPushPermission(Notification.permission);
+
+      try {
+        const sub = await getActivePushSubscription();
+        if (!mounted) return;
+        setPushSubscribed(Boolean(sub));
+        // If already subscribed in this browser, ensure it is linked to this logged-in user
+        if (sub) {
+          syncPushSubscriptionToServer(sub).catch(() => {});
+        }
+      } catch {
+        // Ignore browser service worker lookup errors
+      } finally {
+        if (mounted) setPushChecking(false);
+      }
+    }
+
+    checkPushState();
+
+    const onPushChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ subscribed?: boolean }>).detail;
+      if (typeof detail?.subscribed === "boolean") {
+        setPushSubscribed(detail.subscribed);
+      }
+      if (typeof window !== "undefined" && "Notification" in window) {
+        setPushPermission(Notification.permission);
+      }
+    };
+
+    window.addEventListener("push-subscription-changed", onPushChanged);
+    return () => {
+      mounted = false;
+      window.removeEventListener("push-subscription-changed", onPushChanged);
+    };
+  }, []);
+
+  async function handleTogglePush() {
+    if (!pushSupported || pushLoading || pushChecking) return;
+    setPushLoading(true);
+    setPushMsg(null);
+    try {
+      if (pushSubscribed) {
+        const ok = await unsubscribeWebPush();
+        if (ok) {
+          setPushSubscribed(false);
+          setPushMsg({ type: "ok", text: "이 기기(브라우저)의 푸시 알림이 해제되었습니다." });
+        } else {
+          setPushMsg({ type: "err", text: "푸시 알림 해제 중 오류가 발생했습니다." });
+        }
+        return;
+      }
+
+      const result = await subscribeWebPush();
+      setPushPermission(Notification.permission);
+      if (result.ok) {
+        setPushSubscribed(true);
+        setPushMsg({
+          type: "ok",
+          text: "푸시 알림이 켜졌습니다. 새로운 소식과 공지를 실시간으로 받아보실 수 있습니다.",
+        });
+      } else if (result.reason === "denied") {
+        setPushMsg({
+          type: "err",
+          text: "브라우저 알림 권한이 차단되어 있습니다. 주소창 왼쪽 자물쇠/설정 아이콘에서 알림을 허용해 주세요.",
+        });
+      } else if (result.reason === "unsupported") {
+        setPushMsg({
+          type: "err",
+          text: "현재 브라우저에서는 웹 푸시 알림을 지원하지 않습니다.",
+        });
+      } else {
+        setPushMsg({
+          type: "err",
+          text: "푸시 알림 등록 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+        });
+      }
+    } finally {
+      setPushLoading(false);
+    }
+  }
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -135,7 +249,7 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
       <div>
         <h1 className="text-2xl font-bold text-white">내 정보 관리</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          프로필 썸네일, 닉네임, 비밀번호를 변경할 수 있습니다.
+          프로필 썸네일, 닉네임, 비밀번호, 웹 푸시 알림을 관리할 수 있습니다.
         </p>
       </div>
 
@@ -242,6 +356,113 @@ export function AccountProfileClient({ user }: { user: ProfileUser }) {
             </div>
           )}
         </form>
+      </div>
+
+      {/* Push Notification Card (PC Web & Mobile Web) */}
+      <div className="space-y-4 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-base font-bold text-white">
+              {pushSubscribed ? (
+                <BellRing className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Bell className="h-4 w-4 text-amber-400" />
+              )}
+              푸시 알림 설정
+              <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+                PC 웹 · 모바일 웹
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              새 칼럼, 공지사항, 이벤트 등 밤의 백과 소식을 현재 사용 중인 브라우저에서 바로 받아보실 수 있습니다.
+              설정은 기기/브라우저별로 적용됩니다.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pushSubscribed}
+            aria-label="푸시 알림 켜기/끄기"
+            disabled={pushChecking || !pushSupported || pushLoading}
+            onClick={handleTogglePush}
+            className={`relative inline-flex h-8 w-[76px] shrink-0 items-center rounded-full border px-1 text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              pushSubscribed
+                ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
+                : "border-zinc-700 bg-zinc-950 text-zinc-400"
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 transform rounded-full shadow transition ${
+                pushSubscribed
+                  ? "translate-x-[42px] bg-emerald-400"
+                  : "translate-x-0 bg-zinc-500"
+              }`}
+            />
+            <span
+              className={`pointer-events-none absolute text-[10px] font-bold tracking-tight ${
+                pushSubscribed ? "left-2.5 text-emerald-200" : "right-2.5 text-zinc-400"
+              }`}
+            >
+              {pushLoading ? "..." : pushSubscribed ? "ON" : "OFF"}
+            </span>
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/60 px-4 py-3 text-xs text-zinc-300">
+          {pushChecking ? (
+            <span className="text-zinc-400">현재 브라우저의 알림 상태를 확인하는 중...</span>
+          ) : iosNeedsHomeScreen && !pushSupported ? (
+            <div className="flex items-start gap-2 text-amber-200/90">
+              <BellOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                iOS Safari에서는 하단 <strong>공유 → 홈 화면에 추가</strong>로 앱을 설치한 뒤 실행하면
+                푸시 알림을 켤 수 있습니다.
+              </span>
+            </div>
+          ) : !pushSupported ? (
+            <div className="flex items-start gap-2 text-zinc-400">
+              <BellOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                현재 브라우저에서는 웹 푸시 알림을 지원하지 않습니다. Chrome, Edge, Safari(최신) 등
+                지원 브라우저에서 이용해 주세요.
+              </span>
+            </div>
+          ) : pushPermission === "denied" ? (
+            <div className="flex items-start gap-2 text-rose-300">
+              <BellOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                이 브라우저에서 알림 권한이 <strong>차단</strong>되어 있습니다. 브라우저 주소창 왼쪽의
+                사이트 설정 아이콘에서 알림 권한을 <strong>허용</strong>으로 변경한 뒤 다시 켜주세요.
+              </span>
+            </div>
+          ) : pushSubscribed ? (
+            <div className="flex items-center gap-2 text-emerald-300">
+              <BellRing className="h-3.5 w-3.5 shrink-0" />
+              <span>현재 이 기기/브라우저에서 푸시 알림이 <strong>ON</strong> 상태입니다.</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-zinc-400">
+              <Bell className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                현재 이 기기/브라우저에서 푸시 알림이 <strong>OFF</strong> 상태입니다. 스위치를 켜면
+                브라우저 알림 권한 요청이 표시됩니다.
+              </span>
+            </div>
+          )}
+        </div>
+
+        {pushMsg && (
+          <div
+            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              pushMsg.type === "ok"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+            }`}
+          >
+            {pushMsg.text}
+          </div>
+        )}
       </div>
 
       {/* Password Change Card */}
