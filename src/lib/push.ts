@@ -4,6 +4,22 @@ import { prisma } from "./prisma";
 const VAPID_PUBLIC_KEY_CONFIG = "vapid_public_key";
 const VAPID_PRIVATE_KEY_CONFIG = "vapid_private_key";
 const USER_PUSH_PREF_PREFIX = "push_pref:";
+const ADMIN_PUSH_HISTORY_CONFIG = "admin_push_history";
+const MAX_PUSH_HISTORY_ITEMS = 200;
+
+export interface PushBroadcastLog {
+  id: string;
+  sentAt: string;
+  targetCount: number;
+  sentCount: number;
+  failedCount: number;
+  cleanedCount: number;
+  title: string;
+  body: string;
+  url: string;
+  senderId: string;
+  senderNickname: string;
+}
 
 export interface UserPushPreferences {
   comment: boolean;
@@ -158,4 +174,35 @@ export async function sendPushToUser(
   } catch (error) {
     console.error("sendPushToUser error:", error);
   }
+}
+
+export async function getAdminPushHistory(): Promise<PushBroadcastLog[]> {
+  try {
+    const row = await prisma.siteConfig.findUnique({
+      where: { key: ADMIN_PUSH_HISTORY_CONFIG },
+    });
+    if (!row) return [];
+    const parsed = JSON.parse(row.value);
+    return Array.isArray(parsed) ? (parsed as PushBroadcastLog[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function appendAdminPushHistory(
+  entry: Omit<PushBroadcastLog, "id" | "sentAt">
+): Promise<PushBroadcastLog> {
+  const newLog: PushBroadcastLog = {
+    ...entry,
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    sentAt: new Date().toISOString(),
+  };
+  const current = await getAdminPushHistory();
+  const next = [newLog, ...current].slice(0, MAX_PUSH_HISTORY_ITEMS);
+  await prisma.siteConfig.upsert({
+    where: { key: ADMIN_PUSH_HISTORY_CONFIG },
+    update: { value: JSON.stringify(next) },
+    create: { key: ADMIN_PUSH_HISTORY_CONFIG, value: JSON.stringify(next) },
+  });
+  return newLog;
 }

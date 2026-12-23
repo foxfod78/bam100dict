@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { getConfiguredWebPush } from "@/lib/push";
+import {
+  appendAdminPushHistory,
+  getAdminPushHistory,
+  getConfiguredWebPush,
+} from "@/lib/push";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -9,8 +13,11 @@ export async function GET() {
     return NextResponse.json({ error: "관리자 권한이 필요합니다." }, { status: 403 });
   }
 
-  const count = await prisma.pushSubscription.count();
-  return NextResponse.json({ subscriberCount: count });
+  const [count, history] = await Promise.all([
+    prisma.pushSubscription.count(),
+    getAdminPushHistory(),
+  ]);
+  return NextResponse.json({ subscriberCount: count, history });
 }
 
 export async function POST(req: Request) {
@@ -73,7 +80,26 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({ sent, failed, cleaned: expiredIds.length });
+    const log = await appendAdminPushHistory({
+      targetCount: subscriptions.length,
+      sentCount: sent,
+      failedCount: failed,
+      cleanedCount: expiredIds.length,
+      title,
+      body: message,
+      url,
+      senderId: user.id,
+      senderNickname: user.nickname,
+    });
+
+    return NextResponse.json({
+      sent,
+      failed,
+      cleaned: expiredIds.length,
+      targetCount: subscriptions.length,
+      subscriberCount: Math.max(0, subscriptions.length - expiredIds.length),
+      log,
+    });
   } catch (error) {
     console.error("Send push error:", error);
     return NextResponse.json({ error: "푸시 발송 중 오류가 발생했습니다." }, { status: 500 });
