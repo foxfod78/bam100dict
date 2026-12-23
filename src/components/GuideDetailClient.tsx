@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
 import { QuillEditor } from "@/components/QuillEditor";
 import { ShareButton } from "@/components/ShareButton";
+import { requestPushPrompt } from "@/lib/web-push-client";
 
 function looksLikeHtml(value: string): boolean {
   return /<\/?(p|br|h[1-4]|strong|b|em|i|u|s|blockquote|ul|ol|li|a|span|hr)\b[^>]*>/i.test(
@@ -233,6 +234,7 @@ export function GuideDetailClient({
       }
       setCommentText("");
       await refreshPost();
+      requestPushPrompt("comment");
     } finally {
       setSubmittingComment(false);
     }
@@ -256,6 +258,7 @@ export function GuideDetailClient({
       setReplyTargetId(null);
       setReplyText("");
       await refreshPost();
+      requestPushPrompt("comment");
     } finally {
       setSubmittingReply(false);
     }

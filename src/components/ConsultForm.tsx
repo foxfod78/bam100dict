@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { CONSULT_CATEGORIES } from "@/lib/consult";
+import { requestPushPrompt } from "@/lib/web-push-client";
 
 export function ConsultForm({ defaultNickname }: { defaultNickname: string }) {
   const router = useRouter();
@@ -36,6 +37,7 @@ export function ConsultForm({ defaultNickname }: { defaultNickname: string }) {
         setSubmitting(false);
         return;
       }
+      requestPushPrompt("post");
       router.push(`/consult/${data.question.id}`);
       router.refresh();
     } catch {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
 import { ShareButton } from "@/components/ShareButton";
 import { CONSULT_CATEGORIES, getConsultCategory, needsDisclaimer } from "@/lib/consult";
+import { requestPushPrompt } from "@/lib/web-push-client";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -187,6 +188,7 @@ export function ConsultDetailClient({
       }));
       setAnswerText("");
       router.refresh();
+      requestPushPrompt("answer");
     } finally {
       setSubmittingAnswer(false);
     }
@@ -212,6 +214,7 @@ export function ConsultDetailClient({
         }));
         setReplyText("");
         setReplyTargetId(null);
+        requestPushPrompt("comment");
       }
     } finally {
       setSubmittingReply(false);

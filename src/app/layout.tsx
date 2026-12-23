@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { AdultGateModal } from "@/components/AdultGateModal";
 import { PwaRegister } from "@/components/PwaRegister";
 import { MobilePwaBanner } from "@/components/MobilePwaBanner";
+import { PushPromptModal } from "@/components/PushPromptModal";
 import { VisitTracker } from "@/components/VisitTracker";
 import { ExoclickVisibilityProvider, MagsrvAdSlot } from "@/components/HomeMagsrvAd";
 import { getExoclickConfig, isExoclickActiveNow } from "@/lib/exoclick";
@@ -102,6 +103,7 @@ export default async function RootLayout({
         </Script>
         <AdultGateModal initiallyVerified={gatePassed} />
         <PwaRegister />
+        <PushPromptModal />
         <VisitTracker />
         <MobilePwaBanner initiallyVerified={gatePassed} />
         <Navbar user={user} />

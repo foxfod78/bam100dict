@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestPushPrompt } from "@/lib/web-push-client";
 import Link from "next/link";
 import { ArrowLeft, Image as ImageIcon, Upload, X } from "lucide-react";
 import { QuillEditor } from "@/components/QuillEditor";
@@ -68,6 +69,7 @@ export function GuideForm({ user }: { user: FormUser }) {
         return;
       }
 
+      requestPushPrompt("post");
       router.push(`/guides/${data.post.id}`);
       router.refresh();
     } catch {

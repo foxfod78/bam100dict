@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PlainTextWithLinks } from "@/components/PlainTextWithLinks";
 import { ShareButton } from "@/components/ShareButton";
+import { requestPushPrompt } from "@/lib/web-push-client";
 import {
   ArrowLeft,
   CornerDownRight,
@@ -283,6 +284,7 @@ export function StoryDetailClient({
       setCommentText("");
       setCommentPin("");
       await refreshPost();
+      requestPushPrompt("comment");
     } finally {
       setSubmittingComment(false);
     }
@@ -315,6 +317,7 @@ export function StoryDetailClient({
       setReplyText("");
       setReplyPin("");
       await refreshPost();
+      requestPushPrompt("comment");
     } finally {
       setSubmittingReply(false);
     }

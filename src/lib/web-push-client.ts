@@ -116,3 +116,13 @@ export async function unsubscribeWebPush(): Promise<boolean> {
     return false;
   }
 }
+
+export type PushPromptContext = "post" | "comment" | "answer";
+
+export function requestPushPrompt(context: PushPromptContext = "comment"): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("open-push-prompt", { detail: { context } })
+  );
+}
+

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestPushPrompt } from "@/lib/web-push-client";
 import Link from "next/link";
 import { ArrowLeft, Image as ImageIcon, Lock, Upload, X } from "lucide-react";
 import { ANONYMOUS_NICKNAME } from "@/lib/story";
@@ -76,6 +77,7 @@ export function StoryForm({ user }: { user: FormUser | null }) {
         return;
       }
 
+      requestPushPrompt("post");
       router.push(`/stories/${data.post.id}`);
       router.refresh();
     } catch {
