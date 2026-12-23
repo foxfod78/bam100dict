@@ -8,7 +8,11 @@ import { PwaRegister } from "@/components/PwaRegister";
 import { MobilePwaBanner } from "@/components/MobilePwaBanner";
 import { PushPromptModal } from "@/components/PushPromptModal";
 import { VisitTracker } from "@/components/VisitTracker";
-import { ExoclickVisibilityProvider, MagsrvAdSlot } from "@/components/HomeMagsrvAd";
+import {
+  ExoclickPopunderScript,
+  ExoclickVisibilityProvider,
+  MagsrvAdSlot,
+} from "@/components/HomeMagsrvAd";
 import { getExoclickConfig, isExoclickActiveNow } from "@/lib/exoclick";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
@@ -113,6 +117,7 @@ export default async function RootLayout({
             <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6141932" className="mt-8" />
           </div>
           <MagsrvAdSlot insClass="eas6a97888e6" zoneId="6148050" bare />
+          <ExoclickPopunderScript />
         </ExoclickVisibilityProvider>
         <footer className="mt-8 border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">
           <div className="mb-2 flex items-center justify-center gap-4 text-zinc-400">

@@ -80,6 +80,20 @@ export function MagsrvAdSlot({
   );
 }
 
+export function ExoclickPopunderScript() {
+  const active = useContext(ExoclickVisibilityContext);
+  if (!active) {
+    return null;
+  }
+  return (
+    <Script
+      id="exoclick-popunder-6148052"
+      src="/scripts/exoclick-popunder-6148052.js"
+      strategy="afterInteractive"
+    />
+  );
+}
+
 export function HomeMagsrvAd() {
   return (
     <MagsrvAdSlot
