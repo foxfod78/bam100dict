@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { TopBannerSlot } from "@/components/TopBannerSlot";
@@ -8,6 +9,10 @@ import { getTitleByXp } from "@/lib/gamification";
 import { Search, Megaphone, Sparkles, Trophy } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 function formatKstDateTime(date: Date): string {
   const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
