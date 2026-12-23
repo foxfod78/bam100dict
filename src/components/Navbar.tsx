@@ -50,9 +50,6 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             <Link href="/consult" className="text-zinc-200 transition hover:text-rose-400">
               밤의 상담소
             </Link>
-            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
-              고객센터
-            </Link>
             <Link href="/quiz" className="flex items-center gap-1 text-zinc-200 transition hover:text-rose-400">
               <Sparkles className="h-3.5 w-3.5 text-amber-400" />
               밤의 퀴즈
@@ -63,6 +60,9 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               밤의 쇼핑
+            </Link>
+            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
+              고객센터
             </Link>
           </nav>
         </div>
