@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { GuideDetailClient } from "@/components/GuideDetailClient";
 import { isHtmlContent, sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,7 @@ export default async function GuideDetailPage({
     where: { id },
     data: { viewCount: { increment: 1 } },
   });
+  await logAnalyticsEvent("GUIDE_VIEW", id);
 
   const allCommentIds = post.comments.flatMap((c) => [c.id, ...c.replies.map((r) => r.id)]);
 

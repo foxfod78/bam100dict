@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { attachVisitorCookie, getOrCreateStoryVisitorKey } from "@/lib/story-server";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export async function POST(
   _req: Request,
@@ -57,6 +58,7 @@ export async function POST(
       ]);
       liked = true;
       likeCount = updated.likeCount;
+      await logAnalyticsEvent("CONSULT_LIKE", id);
     }
 
     const res = NextResponse.json({ liked, likeCount });

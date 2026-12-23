@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { QuizPlayerClient } from "@/components/QuizPlayerClient";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ export default async function QuizDetailPage({
   if (!quiz || !quiz.isActive) {
     notFound();
   }
+
+  await logAnalyticsEvent("QUIZ_START", id);
 
   const shuffledQuestions = shuffleArray(quiz.questions).map((q) => {
     const rawOptions = Array.isArray(q.options) ? (q.options as string[]) : [];

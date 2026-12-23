@@ -152,6 +152,7 @@ model Term {
   reviewerId   String?       @map("reviewer_id")
   likeCount    Int           @default(0) @map("like_count")
   viewCount    Int           @default(0) @map("view_count")
+  isSeeded     Boolean       @default(false) @map("is_seeded")
   approvedAt   DateTime?     @map("approved_at")
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
@@ -298,6 +299,7 @@ model KnowledgeArticle {
   reviewerId   String?       @map("reviewer_id")
   likeCount    Int           @default(0) @map("like_count")
   viewCount    Int           @default(0) @map("view_count")
+  isSeeded     Boolean       @default(false) @map("is_seeded")
   approvedAt   DateTime?     @map("approved_at")
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
@@ -642,6 +644,7 @@ model StoryPost {
   guestPasswordHash String?  @map("guest_password_hash")
   isPinned          Boolean  @default(false) @map("is_pinned")
   isVisible         Boolean  @default(true) @map("is_visible")
+  isSeeded          Boolean  @default(false) @map("is_seeded")
   likeCount         Int      @default(0) @map("like_count")
   viewCount         Int      @default(0) @map("view_count")
   createdAt         DateTime @default(now()) @map("created_at")
@@ -717,6 +720,7 @@ model GuidePost {
   authorId  String   @map("author_id")
   isPinned  Boolean  @default(false) @map("is_pinned")
   isVisible Boolean  @default(true) @map("is_visible")
+  isSeeded  Boolean  @default(false) @map("is_seeded")
   likeCount Int      @default(0) @map("like_count")
   viewCount Int      @default(0) @map("view_count")
   createdAt DateTime @default(now()) @map("created_at")
@@ -786,10 +790,12 @@ model ConsultQuestion {
   content          String
   authorId         String   @map("author_id")
   displayNickname  String   @map("display_nickname")
-  acceptedAnswerId String?  @map("accepted_answer_id")
-  isPinned         Boolean  @default(false) @map("is_pinned")
-  isVisible        Boolean  @default(true) @map("is_visible")
-  viewCount        Int      @default(0) @map("view_count")
+  acceptedAnswerId String?   @map("accepted_answer_id")
+  acceptedAt       DateTime? @map("accepted_at")
+  isPinned         Boolean   @default(false) @map("is_pinned")
+  isVisible        Boolean   @default(true) @map("is_visible")
+  isSeeded         Boolean   @default(false) @map("is_seeded")
+  viewCount        Int       @default(0) @map("view_count")
   likeCount        Int      @default(0) @map("like_count")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
@@ -856,4 +862,16 @@ model ConsultAnswerLike {
   @@unique([answerId, userId])
   @@unique([answerId, visitorKey])
   @@map("consult_answer_likes")
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  eventType String   @map("event_type")
+  targetId  String?  @map("target_id")
+  meta      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt])
+  @@index([createdAt])
+  @@map("analytics_events")
 }

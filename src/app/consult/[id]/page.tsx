@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { ConsultDetailClient } from "@/components/ConsultDetailClient";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function ConsultDetailPage({
     where: { id },
     data: { viewCount: { increment: 1 } },
   });
+  await logAnalyticsEvent("CONSULT_VIEW", id);
 
   let initialLiked = false;
   let initialLikedAnswerIds: string[] = [];

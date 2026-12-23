@@ -25,9 +25,18 @@ export function ShareButton({
   const fullUrl = path.startsWith("http") ? path : `${SITE_URL}${path}`;
   const shareText = description ? `${title} - ${description}` : title;
 
+  function trackShare(channel: string) {
+    fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventType: "SHARE", targetId: path, meta: channel }),
+    }).catch(() => {});
+  }
+
   async function handleCopyUrl() {
     try {
       await navigator.clipboard.writeText(fullUrl);
+      trackShare("copy");
       setCopied(true);
       setNotice("URL이 복사되었습니다!");
       setTimeout(() => {
@@ -40,6 +49,7 @@ export function ShareButton({
   }
 
   async function handleKakaoShare() {
+    trackShare("kakao");
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
@@ -63,11 +73,13 @@ export function ShareButton({
   }
 
   function handleFacebookShare() {
+    trackShare("facebook");
     const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(fullUrl)}`;
     window.open(url, "_blank", "noopener,noreferrer,width=600,height=500");
   }
 
   function handleXShare() {
+    trackShare("x");
     const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
       shareText
     )}&url=${encodeURIComponent(fullUrl)}`;

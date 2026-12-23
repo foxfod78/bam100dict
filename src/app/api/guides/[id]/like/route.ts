@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export async function POST(
   _req: Request,
@@ -47,6 +48,7 @@ export async function POST(
       ]);
       liked = true;
       likeCount = post.likeCount + 1;
+      await logAnalyticsEvent("GUIDE_LIKE", id);
     }
 
     return NextResponse.json({ liked, likeCount });

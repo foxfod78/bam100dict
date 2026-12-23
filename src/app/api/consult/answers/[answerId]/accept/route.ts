@@ -49,7 +49,7 @@ export async function POST(
       }),
       prisma.consultQuestion.update({
         where: { id: answer.questionId },
-        data: { acceptedAnswerId: answer.id },
+        data: { acceptedAnswerId: answer.id, acceptedAt: new Date() },
       }),
     ]);
 

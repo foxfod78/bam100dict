@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { STORY_VISITOR_COOKIE } from "@/lib/story";
 import { StoryDetailClient } from "@/components/StoryDetailClient";
+import { logAnalyticsEvent } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,7 @@ export default async function StoryDetailPage({
     where: { id },
     data: { viewCount: { increment: 1 } },
   });
+  await logAnalyticsEvent("STORY_VIEW", id);
 
   const allCommentIds = post.comments.flatMap((c) => [c.id, ...c.replies.map((r) => r.id)]);
 
