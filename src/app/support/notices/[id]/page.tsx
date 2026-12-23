@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ArrowLeft, Pin } from "lucide-react";
+import { isHtmlContent, sanitizeGuideHtml } from "@/lib/html";
 
 export const dynamic = "force-dynamic";
 
@@ -45,9 +46,16 @@ export default async function SupportNoticeDetailPage({
         </div>
 
         <h1 className="mt-3 text-2xl font-bold text-white">{notice.title}</h1>
-        <div className="mt-6 whitespace-pre-line border-t border-zinc-800 pt-6 text-sm leading-7 text-zinc-300">
-          {notice.content}
-        </div>
+        {isHtmlContent(notice.content) ? (
+          <div
+            className="guide-rich-content mt-6 border-t border-zinc-800 pt-6"
+            dangerouslySetInnerHTML={{ __html: sanitizeGuideHtml(notice.content) }}
+          />
+        ) : (
+          <div className="mt-6 whitespace-pre-line border-t border-zinc-800 pt-6 text-sm leading-7 text-zinc-300">
+            {notice.content}
+          </div>
+        )}
       </article>
     </div>
   );

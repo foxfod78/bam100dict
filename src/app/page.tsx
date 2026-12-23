@@ -6,6 +6,7 @@ import { RecentTermsSection } from "@/components/RecentTermsSection";
 import { HomeMagsrvAd } from "@/components/HomeMagsrvAd";
 import { HotRankingsSection, BoardRankSet, RankItem } from "@/components/HotRankingsSection";
 import { getTitleByXp } from "@/lib/gamification";
+import { stripHtmlToText } from "@/lib/html";
 import { Search, Megaphone, Sparkles, Trophy } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -204,7 +205,7 @@ export default async function HomePage() {
           <Megaphone className="h-4 w-4 shrink-0 text-amber-400" />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">[공지] {pinnedNotice.title}</div>
-            <p className="truncate text-xs text-amber-200/80">{pinnedNotice.content}</p>
+            <p className="truncate text-xs text-amber-200/80">{stripHtmlToText(pinnedNotice.content)}</p>
           </div>
           <span className="shrink-0 text-xs font-medium text-amber-300">자세히 →</span>
         </Link>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Pin, ChevronRight } from "lucide-react";
+import { stripHtmlToText } from "@/lib/html";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function SupportNoticesPage() {
                   )}
                   <h2 className="truncate text-sm font-bold text-white">{n.title}</h2>
                 </div>
-                <p className="line-clamp-1 text-xs text-zinc-400">{n.content}</p>
+                <p className="line-clamp-1 text-xs text-zinc-400">{stripHtmlToText(n.content)}</p>
                 <div className="text-[11px] text-zinc-500">
                   {n.author.nickname} · {n.createdAt.toISOString().slice(0, 10)}
                 </div>

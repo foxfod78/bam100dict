@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
 
 export async function GET() {
   const admin = await getCurrentUser();
@@ -24,11 +25,11 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const title = String(body.title ?? "").trim();
-  const content = String(body.content ?? "").trim();
+  const content = sanitizeGuideHtml(String(body.content ?? ""));
   const isPinned = Boolean(body.isPinned);
   const isVisible = body.isVisible !== undefined ? Boolean(body.isVisible) : true;
 
-  if (!title || !content) {
+  if (!title || !stripHtmlToText(content)) {
     return NextResponse.json({ error: "제목과 내용을 모두 입력해 주세요." }, { status: 400 });
   }
 

@@ -3,6 +3,22 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pin, Eye, EyeOff, Edit3, Trash2, X } from "lucide-react";
+import { QuillEditor } from "@/components/QuillEditor";
+
+function previewText(value: string): string {
+  return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function toEditableHtml(value: string): string {
+  if (/<\/?(p|br|h[1-4]|strong|b|em|i|u|s|blockquote|ul|ol|li|a|span|hr)\b[^>]*>/i.test(value)) {
+    return value;
+  }
+  const escaped = value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped
+    .split(/\n{2,}/)
+    .map((block) => `<p>${block.replace(/\n/g, "<br />")}</p>`)
+    .join("");
+}
 
 export interface AdminNoticeItem {
   id: string;
@@ -46,7 +62,7 @@ export function AdminNoticeManager({ initialNotices }: { initialNotices: AdminNo
   function openEdit(item: AdminNoticeItem) {
     setEditingId(item.id);
     setTitle(item.title);
-    setContent(item.content);
+    setContent(toEditableHtml(item.content));
     setIsPinned(item.isPinned);
     setIsVisible(item.isVisible);
     setShowModal(true);
@@ -142,7 +158,7 @@ export function AdminNoticeManager({ initialNotices }: { initialNotices: AdminNo
                 </span>
                 <h3 className="truncate text-sm font-bold text-white">{n.title}</h3>
               </div>
-              <p className="line-clamp-1 text-xs text-zinc-400">{n.content}</p>
+              <p className="line-clamp-1 text-xs text-zinc-400">{previewText(n.content)}</p>
               <div className="text-[11px] text-zinc-500">
                 {n.author.nickname} · {n.createdAt.slice(0, 10)}
               </div>
@@ -192,7 +208,7 @@ export function AdminNoticeManager({ initialNotices }: { initialNotices: AdminNo
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <form
             onSubmit={handleSave}
-            className="w-full max-w-xl space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">
@@ -216,12 +232,10 @@ export function AdminNoticeManager({ initialNotices }: { initialNotices: AdminNo
 
             <div>
               <label className="mb-1 block text-xs text-zinc-400">내용 *</label>
-              <textarea
-                rows={6}
-                required
+              <QuillEditor
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white"
+                onChange={setContent}
+                placeholder="공지 내용을 작성해 주세요. (제목, 굵게, 불릿, 링크 지원)"
               />
             </div>
 
