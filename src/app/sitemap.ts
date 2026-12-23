@@ -4,21 +4,39 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://bam100.xyz";
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${BASE_URL}/`, lastModified: new Date(), changeFrequency: "daily", priority: 1.0 },
-    { url: `${BASE_URL}/dictionary`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/stories`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/guides`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/quiz`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
-    { url: `${BASE_URL}/support`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.5 },
-    { url: `${BASE_URL}/support/notices`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.5 },
-    { url: `${BASE_URL}/support/faq`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.4 },
-    { url: `${BASE_URL}/support/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.4 },
+const globalForSitemap = globalThis as unknown as {
+  __bam100SitemapCache?: {
+    data: MetadataRoute.Sitemap;
+    expiresAt: number;
+  };
+};
+
+function buildStaticRoutes(now: Date): MetadataRoute.Sitemap {
+  return [
+    { url: `${BASE_URL}/`, lastModified: now, changeFrequency: "daily", priority: 1.0 },
+    { url: `${BASE_URL}/dictionary`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/stories`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/guides`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/quiz`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${BASE_URL}/support`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
+    { url: `${BASE_URL}/support/notices`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
+    { url: `${BASE_URL}/support/faq`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${BASE_URL}/support/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${BASE_URL}/policies/terms`, changeFrequency: "monthly", priority: 0.3 },
     { url: `${BASE_URL}/policies/privacy`, changeFrequency: "monthly", priority: 0.3 },
   ];
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const nowMs = Date.now();
+  const cached = globalForSitemap.__bam100SitemapCache;
+  if (cached && cached.expiresAt > nowMs) {
+    return cached.data;
+  }
+
+  const staticRoutes = buildStaticRoutes(new Date(nowMs));
 
   try {
     const [terms, stories, guides, notices, quizzes] = await Promise.all([
@@ -49,7 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     ]);
 
-    return [
+    const result: MetadataRoute.Sitemap = [
       ...staticRoutes,
       ...quizzes.map((q) => ({
         url: `${BASE_URL}/quiz/${q.id}`,
@@ -82,7 +100,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.5,
       })),
     ];
-  } catch {
+
+    globalForSitemap.__bam100SitemapCache = {
+      data: result,
+      expiresAt: nowMs + CACHE_TTL_MS,
+    };
+
+    return result;
+  } catch (error) {
+    console.error("Sitemap generation error:", error);
+    // Serve last known good cached sitemap on transient DB errors
+    if (cached) {
+      return cached.data;
+    }
     return staticRoutes;
   }
 }
