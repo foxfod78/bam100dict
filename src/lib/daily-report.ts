@@ -46,6 +46,10 @@ export interface DailyReportData {
     day: number;
     newVisitors: number;
   };
+  members: {
+    total: number;
+    newOnDay: number;
+  };
   usage: {
     terms: { views: number; comments: number; likes: number; commentLikes: number | null };
     stories: { views: number; comments: number; likes: number; commentLikes: number };
@@ -105,6 +109,8 @@ export async function buildDailyReportData(dateKeyParam?: string): Promise<Daily
     consultSolvedOnDay,
     quizCompleted,
     newInquiries,
+    totalMembers,
+    newMembersOnDay,
   ] = await Promise.all([
     prisma.dailyVisitStat.aggregate({ _sum: { count: true } }),
     prisma.dailyVisitStat.findUnique({ where: { dateKey } }),
@@ -150,6 +156,8 @@ export async function buildDailyReportData(dateKeyParam?: string): Promise<Daily
       select: { id: true, name: true, email: true, subject: true, content: true },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.user.count(),
+    prisma.user.count({ where: { createdAt: dateFilter } }),
   ]);
 
   const ev = new Map(analyticsGroups.map((g) => [g.eventType, g._count.eventType]));
@@ -160,6 +168,10 @@ export async function buildDailyReportData(dateKeyParam?: string): Promise<Daily
       total: totalVisitsAgg._sum.count ?? 0,
       day: dayVisitRow?.count ?? 0,
       newVisitors: ev.get("NEW_VISIT") ?? 0,
+    },
+    members: {
+      total: totalMembers,
+      newOnDay: newMembersOnDay,
     },
     usage: {
       terms: {
@@ -262,11 +274,13 @@ export function renderDailyReportHtml(data: DailyReportData): string {
     </div>
 
     <div style="padding:24px;font-size:14px;line-height:1.6;">
-      <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">1. 방문</h2>
+      <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">1. 방문 · 회원</h2>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:20px;">
         <tr><td style="padding:6px 0;">누적 방문수</td><td style="text-align:right;font-weight:700;">${data.visits.total.toLocaleString()}</td></tr>
         <tr><td style="padding:6px 0;">해당일 방문수</td><td style="text-align:right;font-weight:700;">${data.visits.day.toLocaleString()}</td></tr>
         <tr><td style="padding:6px 0;">해당일 신규 방문수</td><td style="text-align:right;font-weight:700;">${data.visits.newVisitors.toLocaleString()}</td></tr>
+        <tr><td style="padding:6px 0;border-top:1px dashed #e4e4e7;">총 회원수</td><td style="text-align:right;font-weight:700;border-top:1px dashed #e4e4e7;">${data.members.total.toLocaleString()}명</td></tr>
+        <tr><td style="padding:6px 0;">해당일 신규 가입 회원수</td><td style="text-align:right;font-weight:700;color:#059669;">+${data.members.newOnDay.toLocaleString()}명</td></tr>
       </table>
 
       <h2 style="margin:0 0 8px;font-size:15px;border-bottom:2px solid #f4f4f5;padding-bottom:6px;">2. 콘텐츠 이용</h2>

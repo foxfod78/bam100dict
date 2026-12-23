@@ -184,7 +184,21 @@ export function AdminReportViewer({ initialReport }: { initialReport: DailyRepor
       )}
 
       {/* Summary KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="text-[11px] text-zinc-400">총 회원수</div>
+          <div className="mt-1 text-2xl font-bold text-white">
+            {report.members.total.toLocaleString()}
+            <span className="ml-1 text-xs font-normal text-zinc-400">명</span>
+          </div>
+          <div className="mt-1 text-[11px] text-zinc-400">
+            해당일 신규 가입{" "}
+            <strong className="text-emerald-300">
+              +{report.members.newOnDay.toLocaleString()}명
+            </strong>
+          </div>
+        </div>
+
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
           <div className="text-[11px] text-zinc-400">누적 방문수</div>
           <div className="mt-1 text-2xl font-bold text-white">

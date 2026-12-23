@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus, Search, Edit3, Trash2, KeyRound, X } from "lucide-react";
+import { UserPlus, Search, Edit3, Trash2, KeyRound, X, Users } from "lucide-react";
+
+function getKstDateKey(date: Date): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
 
 export interface AdminUserItem {
   id: string;
@@ -43,6 +52,9 @@ export function AdminUserManager({
     tempPassword: string;
     emailSent: boolean;
   } | null>(null);
+
+  const todayKst = getKstDateKey(new Date());
+  const todayNewCount = users.filter((u) => getKstDateKey(new Date(u.createdAt)) === todayKst).length;
 
   const filtered = users.filter((u) => {
     if (roleFilter && u.role !== roleFilter) return false;
@@ -150,6 +162,35 @@ export function AdminUserManager({
           <UserPlus className="h-4 w-4" />
           회원 직접 등록
         </button>
+      </div>
+
+      {/* Member Summary KPI Cards */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 px-5 py-4">
+          <div>
+            <div className="text-xs text-zinc-400">총 회원수</div>
+            <div className="mt-1 text-2xl font-bold text-white">
+              {users.length.toLocaleString()}
+              <span className="ml-1 text-xs font-normal text-zinc-400">명</span>
+            </div>
+          </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-800/80 text-zinc-300">
+            <Users className="h-5 w-5" />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4">
+          <div>
+            <div className="text-xs text-emerald-200/80">금일 신규 가입 ({todayKst} KST)</div>
+            <div className="mt-1 text-2xl font-bold text-emerald-300">
+              +{todayNewCount.toLocaleString()}
+              <span className="ml-1 text-xs font-normal text-emerald-200/70">명</span>
+            </div>
+          </div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+            <UserPlus className="h-5 w-5" />
+          </div>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
