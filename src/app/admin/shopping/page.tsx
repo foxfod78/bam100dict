@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getCoupangConfigStatus } from "@/lib/coupang";
 import { listShoppingCategories, listShoppingProducts } from "@/lib/shopping";
+import { getShoppingSyncConfig } from "@/lib/shopping-sync";
 import { AdminShoppingManager } from "@/components/AdminShoppingManager";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,9 @@ export default async function AdminShoppingPage() {
     redirect("/");
   }
 
-  const [configStatus, categories, products] = await Promise.all([
+  const [configStatus, syncConfig, categories, products] = await Promise.all([
     getCoupangConfigStatus(),
+    getShoppingSyncConfig(),
     listShoppingCategories(false),
     listShoppingProducts({ onlyVisible: false, limit: 500 }),
   ]);
@@ -26,6 +28,7 @@ export default async function AdminShoppingPage() {
   return (
     <AdminShoppingManager
       initialConfig={configStatus}
+      initialSyncConfig={syncConfig}
       initialCategories={categories}
       initialProducts={products}
     />

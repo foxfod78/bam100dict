@@ -1,0 +1,19 @@
+name: Shopping Sync Scheduler
+
+on:
+  schedule:
+    # Runs every hour at :05; the endpoint itself checks admin KST schedule settings
+    - cron: "5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-shopping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger 밤의 쇼핑 sync endpoint
+        run: |
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then
+            curl -sf -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "https://bam100.xyz/api/cron/shopping-sync"
+          else
+            curl -sf "https://bam100.xyz/api/cron/shopping-sync"
+          fi

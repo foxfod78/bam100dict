@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Check,
+  Clock,
   Eye,
   EyeOff,
   Flame,
@@ -10,6 +11,7 @@ import {
   Link2,
   Loader2,
   Plus,
+  RefreshCw,
   Rocket,
   Search,
   ShoppingBag,
@@ -18,6 +20,25 @@ import {
 } from "lucide-react";
 import type { ShoppingCategoryRow, ShoppingProductRow } from "@/lib/shopping";
 import type { CoupangSearchProduct } from "@/lib/coupang";
+import type { ShoppingSyncConfig } from "@/lib/shopping-sync";
+
+const PRESET_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
+
+function formatKstTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("ko-KR", {
+      timeZone: "Asia/Seoul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
 
 interface ConfigStatus {
   configured: boolean;
@@ -29,14 +50,19 @@ interface ConfigStatus {
 
 export function AdminShoppingManager({
   initialConfig,
+  initialSyncConfig,
   initialCategories,
   initialProducts,
 }: {
   initialConfig: ConfigStatus;
+  initialSyncConfig: ShoppingSyncConfig;
   initialCategories: ShoppingCategoryRow[];
   initialProducts: ShoppingProductRow[];
 }) {
   const [config, setConfig] = useState<ConfigStatus>(initialConfig);
+  const [syncConfig, setSyncConfig] = useState<ShoppingSyncConfig>(initialSyncConfig);
+  const [savingSync, setSavingSync] = useState(false);
+  const [runningSync, setRunningSync] = useState(false);
   const [categories, setCategories] = useState<ShoppingCategoryRow[]>(initialCategories);
   const [products, setProducts] = useState<ShoppingProductRow[]>(initialProducts);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
@@ -106,6 +132,87 @@ export function AdminShoppingManager({
       setNotice({ type: "ok", text: "쿠팡 파트너스 API 키가 저장되었습니다." });
     } finally {
       setSavingKeys(false);
+    }
+  }
+
+  function toggleSyncHour(hour: number) {
+    setSyncConfig((prev) => {
+      const exists = prev.runHoursKst.includes(hour);
+      const next = exists
+        ? prev.runHoursKst.filter((h) => h !== hour)
+        : [...prev.runHoursKst, hour].sort((a, b) => a - b);
+      return { ...prev, runHoursKst: next };
+    });
+  }
+
+  async function handleSaveSyncConfig() {
+    setNotice(null);
+    setSavingSync(true);
+    try {
+      const res = await fetch("/api/admin/shopping/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: syncConfig.enabled,
+          runHoursKst: syncConfig.runHoursKst,
+          itemsPerCategory: syncConfig.itemsPerCategory,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "스케줄 저장 실패" });
+        return;
+      }
+      if (data.config) setSyncConfig(data.config);
+      setNotice({ type: "ok", text: "자동 가져오기 스케줄 설정이 저장되었습니다." });
+    } finally {
+      setSavingSync(false);
+    }
+  }
+
+  async function handleRunSyncNow() {
+    if (runningSync) return;
+    setNotice(null);
+    setRunningSync(true);
+    try {
+      const res = await fetch("/api/admin/shopping/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "run" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "상품 가져오기 실패" });
+        return;
+      }
+      if (data.config) setSyncConfig(data.config);
+      if (data.searchQuota) {
+        setConfig((prev) => ({ ...prev, searchQuota: data.searchQuota }));
+      }
+      await reloadProducts();
+      if (data.errors && data.errors.length > 0 && data.importedCount === 0) {
+        setNotice({ type: "err", text: data.errors.join(" / ") });
+      } else {
+        setNotice({
+          type: "ok",
+          text: `${data.config?.lastRunSummary || `상품 ${data.importedCount}개 반영 완료`}`,
+        });
+      }
+    } finally {
+      setRunningSync(false);
+    }
+  }
+
+  async function handleUpdateCategoryKeywords(cat: ShoppingCategoryRow, keywords: string) {
+    const res = await fetch("/api/admin/shopping/categories", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: cat.id, keywords }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setCategories(data.categories);
+      setNotice({ type: "ok", text: `[${cat.name}] 자동 수집 키워드가 저장되었습니다.` });
     }
   }
 
@@ -397,7 +504,131 @@ export function AdminShoppingManager({
         </div>
       </form>
 
-      {/* 2. Add Product by URL */}
+      {/* 2. Scheduler & Sync Now */}
+      <div className="space-y-4 rounded-3xl border border-emerald-500/25 bg-zinc-900/40 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <Clock className="h-4 w-4 text-emerald-400" />
+              자동 가져오기 스케줄러
+            </div>
+            <p className="mt-1 text-xs text-zinc-400">
+              활성 카테고리 키워드로 쿠팡 상품을 주기적으로 자동 수집합니다. (시간당 10회 제한 준수)
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRunSyncNow}
+              disabled={runningSync || !config.configured}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${runningSync ? "animate-spin" : ""}`} />
+              {runningSync ? "가져오는 중..." : "지금 가져오기"}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <label className="flex items-center justify-between gap-3 text-xs font-semibold text-zinc-200">
+              <span>스케줄러 활성화</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={syncConfig.enabled}
+                onClick={() => setSyncConfig((prev) => ({ ...prev, enabled: !prev.enabled }))}
+                className={`relative inline-flex h-7 w-[60px] items-center rounded-full border px-0.5 text-[10px] font-bold transition ${
+                  syncConfig.enabled
+                    ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
+                    : "border-zinc-700 bg-zinc-900 text-zinc-400"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full transition ${
+                    syncConfig.enabled
+                      ? "translate-x-[32px] bg-emerald-400"
+                      : "translate-x-0 bg-zinc-500"
+                  }`}
+                />
+                <span
+                  className={`pointer-events-none absolute text-[9px] font-bold ${
+                    syncConfig.enabled ? "left-2 text-emerald-200" : "right-1.5 text-zinc-400"
+                  }`}
+                >
+                  {syncConfig.enabled ? "ON" : "OFF"}
+                </span>
+              </button>
+            </label>
+
+            <div className="flex items-center justify-between gap-3 pt-1 text-xs text-zinc-300">
+              <span>카테고리당 수집 개수</span>
+              <select
+                value={syncConfig.itemsPerCategory}
+                onChange={(e) =>
+                  setSyncConfig((prev) => ({
+                    ...prev,
+                    itemsPerCategory: Number(e.target.value),
+                  }))
+                }
+                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-white"
+              >
+                {[2, 3, 4, 5, 6, 8, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n}개
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-zinc-200">실행 시간 (한국시간 KST)</div>
+            <div className="flex flex-wrap gap-1.5">
+              {PRESET_HOURS.map((h) => {
+                const active = syncConfig.runHoursKst.includes(h);
+                return (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => toggleSyncHour(h)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                        : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {String(h).padStart(2, "0")}시
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div>
+            {syncConfig.lastRunAt ? (
+              <span>
+                최근 실행: <strong className="text-zinc-200">{formatKstTime(syncConfig.lastRunAt)}</strong>
+                {syncConfig.lastRunSummary ? ` · ${syncConfig.lastRunSummary}` : ""}
+              </span>
+            ) : (
+              <span>아직 실행된 이력이 없습니다.</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveSyncConfig}
+            disabled={savingSync}
+            className="rounded-xl bg-zinc-800 px-4 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
+          >
+            {savingSync ? "저장 중..." : "스케줄 저장"}
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Add Product by URL */}
       <div className="space-y-4 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
         <div className="flex items-center gap-2 text-sm font-bold text-white">
           <Link2 className="h-4 w-4 text-sky-400" />
@@ -654,21 +885,37 @@ export function AdminShoppingManager({
 
       {/* 4. Categories */}
       <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
-        <div className="text-sm font-bold text-white">카테고리 관리</div>
-        <div className="flex flex-wrap gap-2">
+        <div className="text-sm font-bold text-white">카테고리 · 자동 수집 키워드 관리</div>
+        <div className="space-y-2">
           {categories.map((cat) => (
-            <button
+            <div
               key={cat.id}
-              type="button"
-              onClick={() => handleToggleCategory(cat)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                cat.isActive
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                  : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
-              }`}
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2"
             >
-              {cat.name}
-            </button>
+              <button
+                type="button"
+                onClick={() => handleToggleCategory(cat)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                  cat.isActive
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    : "border-zinc-700 bg-zinc-950 text-zinc-500 line-through"
+                }`}
+              >
+                {cat.name}
+              </button>
+              <input
+                type="text"
+                defaultValue={cat.keywords}
+                onBlur={(e) => {
+                  const val = e.target.value.trim();
+                  if (val !== cat.keywords) {
+                    void handleUpdateCategoryKeywords(cat, val);
+                  }
+                }}
+                placeholder="키워드 쉼표로 구분 (예: 콘돔,수용성 젤)"
+                className="min-w-[180px] flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-200 outline-none focus:border-rose-500"
+              />
+            </div>
           ))}
         </div>
         <form onSubmit={handleCreateCategory} className="flex flex-wrap gap-2 pt-1">
