@@ -31,12 +31,14 @@ export function MagsrvAdSlot({
   dataSub,
   dataExAv,
   className = "",
+  bare = false,
 }: {
   insClass: string;
   zoneId: string;
   dataSub?: string;
   dataExAv?: string;
   className?: string;
+  bare?: boolean;
 }) {
   const active = useContext(ExoclickVisibilityContext);
 
@@ -50,8 +52,8 @@ export function MagsrvAdSlot({
     return null;
   }
 
-  return (
-    <div className={`flex w-full justify-center overflow-hidden ${className}`}>
+  const content = (
+    <>
       <Script
         async
         type="application/javascript"
@@ -64,6 +66,16 @@ export function MagsrvAdSlot({
         {...(dataSub ? { "data-sub": dataSub } : {})}
         {...(dataExAv ? { "data-ex-av": dataExAv } : {})}
       />
+    </>
+  );
+
+  if (bare) {
+    return content;
+  }
+
+  return (
+    <div className={`flex w-full justify-center overflow-hidden ${className}`}>
+      {content}
     </div>
   );
 }
