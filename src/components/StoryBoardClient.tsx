@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MagsrvAdSlot } from "@/components/HomeMagsrvAd";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, MessageSquare, Pin, PenSquare, Search, Image as ImageIcon } from "lucide-react";
@@ -68,6 +69,8 @@ export function StoryBoardClient({
           글쓰기
         </Link>
       </div>
+
+      <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6150632" />
 
       <form onSubmit={handleSearch} className="flex gap-2">
         <div className="relative flex-1">

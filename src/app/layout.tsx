@@ -116,7 +116,7 @@ export default async function RootLayout({
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6141932" className="mt-8" />
           </div>
-          <MagsrvAdSlot insClass="eas6a97888e6" zoneId="6148050" bare />
+          <MagsrvAdSlot insClass="eas6a97888e31" zoneId="6150634" bare />
           <ExoclickPopunderScript />
         </ExoclickVisibilityProvider>
         <footer className="mt-8 border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">

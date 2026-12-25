@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MagsrvAdSlot } from "@/components/HomeMagsrvAd";
 import {
   CheckCircle2,
   Eye,
@@ -106,6 +107,8 @@ export function ConsultBoardClient({
           질문하기
         </Link>
       </div>
+
+      <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6150632" />
 
       {/* Category tabs */}
       <div className="flex flex-wrap gap-2">

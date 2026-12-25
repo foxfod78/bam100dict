@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import { MagsrvAdSlot } from "@/components/HomeMagsrvAd";
 
 export interface QuizCardItem {
   id: string;
@@ -90,6 +91,8 @@ export function QuizHubClient({ quizzes }: { quizzes: QuizCardItem[] }) {
           </button>
         </div>
       </div>
+
+      <MagsrvAdSlot insClass="eas6a97888e2" zoneId="6150632" />
 
       {tab === "quiz" ? (
         quizzes.length === 0 ? (
