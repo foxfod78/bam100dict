@@ -6,6 +6,8 @@ import { RecentTermsSection } from "@/components/RecentTermsSection";
 import { HomeMagsrvAd } from "@/components/HomeMagsrvAd";
 import { HotRankingsSection, BoardRankSet, RankItem } from "@/components/HotRankingsSection";
 import { getTitleByXp } from "@/lib/gamification";
+import { getHomeMidBannerConfig } from "@/lib/home-mid-banner";
+import { HomeMidBanner } from "@/components/HomeMidBanner";
 import { stripHtmlToText } from "@/lib/html";
 import { Search, Megaphone, Sparkles, Trophy } from "lucide-react";
 
@@ -41,6 +43,7 @@ export default async function HomePage() {
     topXpUsers,
     visibleStories,
     visibleGuides,
+    homeMidBanner,
   ] = await Promise.all([
     prisma.notice.findFirst({
       where: { isPinned: true, isVisible: true },
@@ -127,6 +130,7 @@ export default async function HomePage() {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    getHomeMidBannerConfig(),
   ]);
 
   const bannerConfigMap = new Map(bannerConfigs.map((c) => [c.key, c.value]));
@@ -245,6 +249,8 @@ export default async function HomePage() {
           </button>
         </form>
       </section>
+
+      <HomeMidBanner config={homeMidBanner} />
 
       <RecentTermsSection terms={recentTerms} />
 

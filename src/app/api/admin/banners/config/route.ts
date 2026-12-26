@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { EXOCLICK_CONFIG_KEYS, isValidTimeString } from "@/lib/exoclick";
+import {
+  HOME_MID_BANNER_CONFIG_KEY,
+  normalizeHomeMidBannerConfig,
+} from "@/lib/home-mid-banner";
 
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
@@ -69,6 +73,17 @@ export async function PUT(req: Request) {
           where: { key: EXOCLICK_CONFIG_KEYS.endTime },
           update: { value: endTime },
           create: { key: EXOCLICK_CONFIG_KEYS.endTime, value: endTime },
+        })
+      );
+    }
+
+    if (body.homeMidBanner !== undefined && typeof body.homeMidBanner === "object" && body.homeMidBanner) {
+      const normalized = normalizeHomeMidBannerConfig(body.homeMidBanner);
+      ops.push(
+        prisma.siteConfig.upsert({
+          where: { key: HOME_MID_BANNER_CONFIG_KEY },
+          update: { value: JSON.stringify(normalized) },
+          create: { key: HOME_MID_BANNER_CONFIG_KEY, value: JSON.stringify(normalized) },
         })
       );
     }
