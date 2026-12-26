@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { getCurrentUser } from "@/lib/auth";
+import { saveUploadedFile } from "@/lib/uploaded-files";
 
 const ALLOWED_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
+const MIME_BY_EXT: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+};
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -28,16 +36,19 @@ export async function POST(req: Request) {
     }
 
     const bytes = await file.arrayBuffer();
+    if (bytes.byteLength > 8 * 1024 * 1024) {
+      return NextResponse.json({ error: "이미지 크기는 8MB 이하만 업로드 가능합니다." }, { status: 400 });
+    }
+
     const buffer = Buffer.from(bytes);
-
-    const uploadDir = path.join(process.cwd(), "public", "uploads", folder);
-    await mkdir(uploadDir, { recursive: true });
-
     const prefix = folder === "stories" ? "story" : folder === "guides" ? "guide" : "banner";
     const filename = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
-    await writeFile(path.join(uploadDir, filename), buffer);
+    const key = `${folder}/${filename}`;
+    const mimeType = file.type || MIME_BY_EXT[ext] || "image/png";
 
-    return NextResponse.json({ url: `/uploads/${folder}/${filename}` }, { status: 201 });
+    await saveUploadedFile(key, mimeType, buffer);
+
+    return NextResponse.json({ url: `/api/uploads/${key}` }, { status: 201 });
   } catch (error) {
     console.error("Upload banner image error:", error);
     return NextResponse.json({ error: "이미지 업로드 중 오류가 발생했습니다." }, { status: 500 });
