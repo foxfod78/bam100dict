@@ -10,11 +10,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-      contents: read
+      contents: read #This is required for actions/checkout
 
     steps:
       - uses: actions/checkout@v4
@@ -22,27 +21,45 @@ jobs:
       - name: Set up Node.js version
         uses: actions/setup-node@v3
         with:
-          node-version: '26.x'
+          node-version: '26'
 
-      - name: npm install, build, and prepare standalone
+      - name: npm install, build, and test
         run: |
-          npm ci
-          npm run build
-          cp -r public .next/standalone/public
-          mkdir -p .next/standalone/.next
-          cp -r .next/static .next/standalone/.next/static
-          node -e "const fs=require('fs');const p='.next/standalone/package.json';const pkg=JSON.parse(fs.readFileSync(p,'utf8'));pkg.scripts={...(pkg.scripts||{}),start:'HOSTNAME=0.0.0.0 node server.js'};fs.writeFileSync(p,JSON.stringify(pkg,null,2));"
+          npm install
+          npm run build --if-present
+          npm run test --if-present
 
+      - name: Upload artifact for deployment job
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-app
+          path: .
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      id-token: write #This is required for requesting the JWT
+      contents: read #This is required for actions/checkout
+
+    steps:
+      - name: Download artifact from build job
+        uses: actions/download-artifact@v4
+        with:
+          name: node-app
+      
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: "a28511d2-5abe-4887-9e81-055fe0a91051"
-          tenant-id: "7f12d1e5-d559-4a2a-bd6f-8385c4067eac"
-          subscription-id: "edb76ce7-5763-4d39-b7f8-197cbc5e4e92"
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_E0E33A8AB2B0419081B2E667B6EF7998 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_DBE9C79C1965475587FBF9A5C38B53DE }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_42CFAA24AA1C4A4A9EF1557FC6FC3F52 }}
 
-      - name: Deploy to Azure Web App
+      - name: 'Deploy to Azure Web App'
+        id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
           app-name: 'bam100'
           slot-name: 'Production'
-          package: .next/standalone
+          package: .
+          
