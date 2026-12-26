@@ -61,9 +61,14 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               <ShoppingBag className="h-3.5 w-3.5" />
               밤의 쇼핑
             </Link>
-            <Link href="/support" className="text-zinc-300 transition hover:text-rose-400">
-              고객센터
-            </Link>
+            <a
+              href="https://meetle.today"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whitespace-nowrap text-sky-300 transition hover:text-sky-200"
+            >
+              Meetle (랜덤쪽지)
+            </a>
           </nav>
         </div>
 
@@ -186,13 +191,15 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               <ShoppingBag className="h-3.5 w-3.5" />
               밤의 쇼핑
             </Link>
-            <Link
-              href="/support"
+            <a
+              href="https://meetle.today"
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-zinc-200 hover:bg-zinc-900"
+              className="rounded-lg px-3 py-2 text-sky-300 hover:bg-zinc-900"
             >
-              고객센터
-            </Link>
+              Meetle (랜덤쪽지)
+            </a>
             {user?.role === "ADMIN" && (
               <Link
                 href="/admin"
