@@ -33,14 +33,12 @@ export interface AiConfigItem {
 const AI_MODEL_PRESETS: Record<"openai" | "gemini", string[]> = {
   openai: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
   gemini: [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
+    "gemma-4-26b-a4b-it",
     "gemma-4-31b-it",
-    "gemma-3-27b-it",
-    "gemma-3-12b-it",
-    "gemma-3-4b-it",
-    "gemma-3-1b-it",
   ],
 };
 
@@ -122,6 +120,10 @@ export function AdminBotManager({
   const [aiConfig, setAiConfig] = useState<AiConfigItem>(initialAiConfig);
   const [aiProvider, setAiProvider] = useState<"openai" | "gemini">(initialAiConfig.provider);
   const [aiModel, setAiModel] = useState(initialAiConfig.model);
+  const [isCustomGeminiModel, setIsCustomGeminiModel] = useState(
+    initialAiConfig.provider === "gemini" &&
+      !AI_MODEL_PRESETS.gemini.includes(initialAiConfig.model)
+  );
   const [aiApiKey, setAiApiKey] = useState("");
   const [aiSystemTone, setAiSystemTone] = useState(initialAiConfig.systemTone);
   const [aiEnabled, setAiEnabled] = useState(initialAiConfig.isEnabled);
@@ -264,6 +266,7 @@ export function AdminBotManager({
 
   async function handleProviderChange(next: "openai" | "gemini") {
     setAiProvider(next);
+    setIsCustomGeminiModel(false);
     if (!AI_MODEL_PRESETS[next].includes(aiModel)) {
       setAiModel(AI_MODEL_PRESETS[next][0]);
     }
@@ -579,19 +582,58 @@ export function AdminBotManager({
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">모델명</label>
-            <input
-              type="text"
-              value={aiModel}
-              onChange={(e) => setAiModel(e.target.value)}
-              list="ai-model-presets"
-              placeholder={AI_MODEL_PRESETS[aiProvider][0]}
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
-            />
-            <datalist id="ai-model-presets">
-              {AI_MODEL_PRESETS[aiProvider].map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
+            {aiProvider === "gemini" ? (
+              <div className="space-y-2">
+                <select
+                  value={isCustomGeminiModel ? "__custom__" : aiModel}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "__custom__") {
+                      setIsCustomGeminiModel(true);
+                      if (AI_MODEL_PRESETS.gemini.includes(aiModel)) {
+                        setAiModel("");
+                      }
+                    } else {
+                      setIsCustomGeminiModel(false);
+                      setAiModel(val);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                >
+                  {AI_MODEL_PRESETS.gemini.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                  <option value="__custom__">직접입력</option>
+                </select>
+                {isCustomGeminiModel && (
+                  <input
+                    type="text"
+                    value={aiModel}
+                    onChange={(e) => setAiModel(e.target.value)}
+                    placeholder="예: gemini-2.5-pro"
+                    className="w-full rounded-xl border border-indigo-500/50 bg-zinc-950 px-3 py-2 text-xs text-white outline-none focus:border-indigo-400"
+                  />
+                )}
+              </div>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={aiModel}
+                  onChange={(e) => setAiModel(e.target.value)}
+                  list="ai-model-presets"
+                  placeholder={AI_MODEL_PRESETS[aiProvider][0]}
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
+                />
+                <datalist id="ai-model-presets">
+                  {AI_MODEL_PRESETS[aiProvider].map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </div>
           <div>
             <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-zinc-300">
