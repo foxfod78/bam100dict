@@ -1,30 +1,34 @@
 import { prisma } from "@/lib/prisma";
 import { getAiConfigPublic } from "@/lib/ai-client";
+import { getBotProfileLogs, getBotProfilesConfig } from "@/lib/bot-profiles";
 import { AdminBotManager } from "@/components/AdminBotManager";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBotsPage() {
-  const [schedules, accounts, logs, aiConfig] = await Promise.all([
-    prisma.botSchedule.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.user.findMany({
-      where: { status: "ACTIVE" },
-      orderBy: [{ role: "desc" }, { level: "desc" }],
-      select: {
-        id: true,
-        nickname: true,
-        email: true,
-        role: true,
-        level: true,
-        titleName: true,
-      },
-    }),
-    prisma.botExecutionLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    }),
-    getAiConfigPublic(),
-  ]);
+  const [schedules, accounts, logs, aiConfig, botProfilesConfig, botProfileLogs] =
+    await Promise.all([
+      prisma.botSchedule.findMany({ orderBy: { createdAt: "desc" } }),
+      prisma.user.findMany({
+        where: { status: "ACTIVE" },
+        orderBy: [{ role: "desc" }, { level: "desc" }],
+        select: {
+          id: true,
+          nickname: true,
+          email: true,
+          role: true,
+          level: true,
+          titleName: true,
+        },
+      }),
+      prisma.botExecutionLog.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      }),
+      getAiConfigPublic(),
+      getBotProfilesConfig(),
+      getBotProfileLogs(),
+    ]);
 
   return (
     <AdminBotManager
@@ -42,6 +46,8 @@ export default async function AdminBotsPage() {
         ...l,
         createdAt: l.createdAt.toISOString(),
       }))}
+      initialBotProfilesConfig={botProfilesConfig}
+      initialBotProfileLogs={botProfileLogs}
     />
   );
 }

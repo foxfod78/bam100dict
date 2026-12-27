@@ -125,25 +125,45 @@ export async function generateAiText({
   try {
     if (provider === "gemini") {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const isGemma = model.toLowerCase().startsWith("gemma");
+      const requestBody = isGemma
+        ? {
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `[역할 및 작성 지침]\n${finalSystem}\n\n[요청]\n${prompt}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature,
+              maxOutputTokens: maxTokens,
+            },
+          }
+        : {
+            systemInstruction: {
+              parts: [{ text: finalSystem }],
+            },
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: prompt }],
+              },
+            ],
+            generationConfig: {
+              temperature,
+              maxOutputTokens: maxTokens,
+            },
+          };
+
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: finalSystem }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: prompt }],
-            },
-          ],
-          generationConfig: {
-            temperature,
-            maxOutputTokens: maxTokens,
-          },
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       const data = await res.json().catch(() => ({}));

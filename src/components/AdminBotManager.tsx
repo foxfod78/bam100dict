@@ -17,6 +17,8 @@ import {
   KeyRound,
   PlugZap,
 } from "lucide-react";
+import { BotPersonaManager } from "@/components/BotPersonaManager";
+import type { BotProfileLog, BotProfilesConfig } from "@/lib/bot-profiles";
 
 export interface AiConfigItem {
   provider: "openai" | "gemini";
@@ -30,7 +32,15 @@ export interface AiConfigItem {
 
 const AI_MODEL_PRESETS: Record<"openai" | "gemini", string[]> = {
   openai: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
-  gemini: ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"],
+  gemini: [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemma-3-27b-it",
+    "gemma-3-12b-it",
+    "gemma-3-4b-it",
+    "gemma-3-1b-it",
+  ],
 };
 
 export interface BotScheduleItem {
@@ -98,11 +108,15 @@ export function AdminBotManager({
   initialSchedules,
   accounts,
   initialLogs,
+  initialBotProfilesConfig,
+  initialBotProfileLogs,
 }: {
   initialAiConfig: AiConfigItem;
   initialSchedules: BotScheduleItem[];
   accounts: BotAccountItem[];
   initialLogs: BotLogItem[];
+  initialBotProfilesConfig: BotProfilesConfig;
+  initialBotProfileLogs: BotProfileLog[];
 }) {
   const [aiConfig, setAiConfig] = useState<AiConfigItem>(initialAiConfig);
   const [aiProvider, setAiProvider] = useState<"openai" | "gemini">(initialAiConfig.provider);
@@ -509,7 +523,9 @@ export function AdminBotManager({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-indigo-400" />
-            <h2 className="text-sm font-bold text-white">AI 연동 설정 (OpenAI / Gemini)</h2>
+            <h2 className="text-sm font-bold text-white">
+              AI 연동 설정 (OpenAI / Google AI Studio · Gemini · Gemma)
+            </h2>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                 aiConfig.isEnabled && aiConfig.hasApiKey
@@ -656,6 +672,12 @@ export function AdminBotManager({
           </div>
         </div>
       </form>
+
+      <BotPersonaManager
+        initialConfig={initialBotProfilesConfig}
+        initialLogs={initialBotProfileLogs}
+        accounts={accounts}
+      />
 
       {/* Create Form */}
       <form
