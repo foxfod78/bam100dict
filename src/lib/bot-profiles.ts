@@ -14,6 +14,8 @@ const MAX_LOGS = 300;
 export interface DailyBoardToggle {
   enabled: boolean;
   dailyLimit: number;
+  asGuest?: boolean;
+  randomNickname?: boolean;
 }
 
 export interface BotProfile {
@@ -96,6 +98,10 @@ function clampToggle(raw: unknown, fallbackLimit = 1): DailyBoardToggle {
     dailyLimit: Number.isFinite(limitNum)
       ? Math.min(Math.max(Math.round(limitNum), 0), 50)
       : fallbackLimit,
+    ...(obj.asGuest !== undefined ? { asGuest: Boolean(obj.asGuest) } : {}),
+    ...(obj.randomNickname !== undefined
+      ? { randomNickname: Boolean(obj.randomNickname) }
+      : {}),
   };
 }
 
@@ -276,6 +282,42 @@ function pickNextTargetAvoidingRepeats<
   // Priority 3: Random post
   const picked = pool[Math.floor(Math.random() * pool.length)];
   return { target: picked, priorityLabel: "3순위 랜덤" };
+}
+
+function pickRandomConsultNickname(): string {
+  const prefixes = [
+    "고민많은",
+    "잠못드는",
+    "새벽의",
+    "조용한",
+    "솔직한",
+    "망설이는",
+    "피곤한",
+    "평범한",
+    "익명의",
+    "궁금한",
+    "현실적인",
+    "걱정많은",
+  ];
+  const nouns = [
+    "직장인",
+    "30대남자",
+    "20대여자",
+    "유부남",
+    "유부녀",
+    "자취생",
+    "야근러",
+    "밤손님",
+    "커피러버",
+    "올빼미",
+    "회사원",
+    "집순이",
+    "산책러",
+  ];
+  const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+  const n = nouns[Math.floor(Math.random() * nouns.length)];
+  const num = Math.random() < 0.45 ? String(Math.floor(Math.random() * 89 + 10)) : "";
+  return `${p}${n}${num}`;
 }
 
 export interface BotProfileRunResult {
@@ -478,16 +520,24 @@ export async function runBotProfiles({
           });
           const parsed = parseJsonPost(raw);
           if (parsed) {
+            const postAsGuest = Boolean(bot.posts.stories.asGuest);
             const post = await prisma.storyPost.create({
               data: {
                 title: parsed.title,
                 content: parsed.content,
-                authorId: account.id,
+                authorId: postAsGuest ? null : account.id,
                 isVisible: true,
                 isPinned: false,
               },
             });
-            recordLog("stories", "POST", post.id, post.title, "-", "AI 새 글 등록");
+            recordLog(
+              "stories",
+              "POST",
+              post.id,
+              post.title,
+              "-",
+              postAsGuest ? "AI 새 글 등록 (비 로그인)" : "AI 새 글 등록"
+            );
           }
         } catch (err) {
           res.errors.push(`밤의 이야기 글 작성 실패: ${err instanceof Error ? err.message : "오류"}`);
@@ -560,18 +610,27 @@ export async function runBotProfiles({
           });
           const parsed = parseJsonPost(raw);
           if (parsed) {
+            const useRandomNick = Boolean(bot.posts.consult.randomNickname);
+            const displayNick = useRandomNick ? pickRandomConsultNickname() : account.nickname;
             const q = await prisma.consultQuestion.create({
               data: {
                 category: "love",
                 title: parsed.title,
                 content: parsed.content,
                 authorId: account.id,
-                displayNickname: account.nickname,
+                displayNickname: displayNick,
                 isVisible: true,
                 isPinned: false,
               },
             });
-            recordLog("consult", "POST", q.id, q.title, "-", "AI 새 질문 등록");
+            recordLog(
+              "consult",
+              "POST",
+              q.id,
+              q.title,
+              "-",
+              useRandomNick ? `AI 새 질문 등록 (랜덤: ${displayNick})` : "AI 새 질문 등록"
+            );
           }
         } catch (err) {
           res.errors.push(`밤의 상담소 질문 실패: ${err instanceof Error ? err.message : "오류"}`);

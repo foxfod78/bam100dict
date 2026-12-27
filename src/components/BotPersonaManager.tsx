@@ -386,47 +386,90 @@ export function BotPersonaManager({
                   {POST_BOARDS.map(({ key, label }) => {
                     const toggle = bot.posts[key];
                     return (
-                      <div key={key} className="flex items-center justify-between gap-2 text-xs">
-                        <label className="flex cursor-pointer items-center gap-2 text-zinc-200">
-                          <input
-                            type="checkbox"
-                            checked={toggle.enabled}
-                            onChange={(e) =>
-                              updateBot(idx, (b) => ({
-                                ...b,
-                                posts: {
-                                  ...b.posts,
-                                  [key]: { ...b.posts[key], enabled: e.target.checked },
-                                },
-                              }))
-                            }
-                            className="accent-rose-500"
-                          />
-                          {label}
-                        </label>
-                        {toggle.enabled && (
-                          <div className="flex items-center gap-1 text-[11px] text-zinc-400">
+                      <div key={key} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <label className="flex cursor-pointer items-center gap-2 text-zinc-200">
                             <input
-                              type="number"
-                              min={0}
-                              max={50}
-                              value={toggle.dailyLimit}
+                              type="checkbox"
+                              checked={toggle.enabled}
                               onChange={(e) =>
                                 updateBot(idx, (b) => ({
                                   ...b,
                                   posts: {
                                     ...b.posts,
-                                    [key]: {
-                                      ...b.posts[key],
-                                      dailyLimit: Math.max(0, Number(e.target.value) || 0),
+                                    [key]: { ...b.posts[key], enabled: e.target.checked },
+                                  },
+                                }))
+                              }
+                              className="accent-rose-500"
+                            />
+                            {label}
+                          </label>
+                          {toggle.enabled && (
+                            <div className="flex items-center gap-1 text-[11px] text-zinc-400">
+                              <input
+                                type="number"
+                                min={0}
+                                max={50}
+                                value={toggle.dailyLimit}
+                                onChange={(e) =>
+                                  updateBot(idx, (b) => ({
+                                    ...b,
+                                    posts: {
+                                      ...b.posts,
+                                      [key]: {
+                                        ...b.posts[key],
+                                        dailyLimit: Math.max(0, Number(e.target.value) || 0),
+                                      },
+                                    },
+                                  }))
+                                }
+                                className="w-12 rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-right text-white"
+                              />
+                              개
+                            </div>
+                          )}
+                        </div>
+                        {toggle.enabled && key === "stories" && (
+                          <label className="ml-5 flex cursor-pointer items-center gap-1.5 text-[11px] text-amber-300/90">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(toggle.asGuest)}
+                              onChange={(e) =>
+                                updateBot(idx, (b) => ({
+                                  ...b,
+                                  posts: {
+                                    ...b.posts,
+                                    stories: { ...b.posts.stories, asGuest: e.target.checked },
+                                  },
+                                }))
+                              }
+                              className="accent-amber-500"
+                            />
+                            비 로그인 (익명의 밤손님으로 작성)
+                          </label>
+                        )}
+                        {toggle.enabled && key === "consult" && (
+                          <label className="ml-5 flex cursor-pointer items-center gap-1.5 text-[11px] text-sky-300/90">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(toggle.randomNickname)}
+                              onChange={(e) =>
+                                updateBot(idx, (b) => ({
+                                  ...b,
+                                  posts: {
+                                    ...b.posts,
+                                    consult: {
+                                      ...b.posts.consult,
+                                      randomNickname: e.target.checked,
                                     },
                                   },
                                 }))
                               }
-                              className="w-12 rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-right text-white"
+                              className="accent-sky-500"
                             />
-                            개
-                          </div>
+                            랜덤 닉네임으로 작성
+                          </label>
                         )}
                       </div>
                     );
