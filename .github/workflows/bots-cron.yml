@@ -1,0 +1,19 @@
+name: Auto Bot Scheduler
+
+on:
+  schedule:
+    # Runs every 10 minutes; /api/cron/bots checks each schedule's configured KST HH:mm slots
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run-bots:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger 밤의 백과 auto bot endpoint
+        run: |
+          if [ -n "${{ secrets.CRON_SECRET }}" ]; then
+            curl -sf -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "https://bam100.xyz/api/cron/bots"
+          else
+            curl -sf "https://bam100.xyz/api/cron/bots"
+          fi

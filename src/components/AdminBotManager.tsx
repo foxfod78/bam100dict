@@ -105,6 +105,7 @@ const BOARD_LABEL: Record<string, string> = {
 export function AdminBotManager({
   initialAiConfig,
   initialSchedules,
+  initialScheduleTimes,
   accounts,
   initialLogs,
   initialBotProfilesConfig,
@@ -112,6 +113,7 @@ export function AdminBotManager({
 }: {
   initialAiConfig: AiConfigItem;
   initialSchedules: BotScheduleItem[];
+  initialScheduleTimes: Record<string, string[]>;
   accounts: BotAccountItem[];
   initialLogs: BotLogItem[];
   initialBotProfilesConfig: BotProfilesConfig;
@@ -132,6 +134,11 @@ export function AdminBotManager({
   const [aiMessage, setAiMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [schedules, setSchedules] = useState<BotScheduleItem[]>(initialSchedules);
+  const [scheduleTimesMap, setScheduleTimesMap] = useState<Record<string, string[]>>(
+    initialScheduleTimes || {}
+  );
+  const [savingTimesId, setSavingTimesId] = useState<string | null>(null);
+  const [timesMsgMap, setTimesMsgMap] = useState<Record<string, { type: "ok" | "err"; text: string }>>({});
   const [logs, setLogs] = useState<BotLogItem[]>(initialLogs);
   const [copied, setCopied] = useState(false);
 
@@ -366,6 +373,68 @@ export function AdminBotManager({
       setAiMessage({ type: "err", text: "연결 테스트 중 오류가 발생했습니다." });
     } finally {
       setAiTesting(false);
+    }
+  }
+
+  function handleAddTimeSlot(scheduleId: string) {
+    setScheduleTimesMap((prev) => ({
+      ...prev,
+      [scheduleId]: [...(prev[scheduleId] || []), "12:00"],
+    }));
+  }
+
+  function handleChangeTimeSlot(scheduleId: string, index: number, value: string) {
+    setScheduleTimesMap((prev) => {
+      const list = [...(prev[scheduleId] || [])];
+      list[index] = value;
+      return { ...prev, [scheduleId]: list };
+    });
+  }
+
+  function handleRemoveTimeSlot(scheduleId: string, index: number) {
+    setScheduleTimesMap((prev) => ({
+      ...prev,
+      [scheduleId]: (prev[scheduleId] || []).filter((_, i) => i !== index),
+    }));
+  }
+
+  async function handleSaveScheduleTimes(scheduleId: string) {
+    setSavingTimesId(scheduleId);
+    setTimesMsgMap((prev) => {
+      const next = { ...prev };
+      delete next[scheduleId];
+      return next;
+    });
+    try {
+      const res = await fetch("/api/admin/bots/times", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduleId,
+          times: scheduleTimesMap[scheduleId] || [],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTimesMsgMap((prev) => ({
+          ...prev,
+          [scheduleId]: { type: "err", text: data.error || "시간 저장 실패" },
+        }));
+        return;
+      }
+      setScheduleTimesMap((prev) => ({ ...prev, [scheduleId]: data.times || [] }));
+      setTimesMsgMap((prev) => ({
+        ...prev,
+        [scheduleId]: {
+          type: "ok",
+          text:
+            data.times?.length > 0
+              ? `저장됨 (${data.times.join(", ")} KST)`
+              : "지정 시간 해제됨 (매 호출 시 실행)",
+        },
+      }));
+    } finally {
+      setSavingTimesId(null);
     }
   }
 
@@ -1055,6 +1124,79 @@ export function AdminBotManager({
                   <div className="text-[11px] text-zinc-400">
                     <span className="font-semibold text-zinc-300">순환 계정:</span>{" "}
                     {selectedNicks.join(", ") || "없음"}
+                  </div>
+
+                  {/* Active Time Slots (KST) */}
+                  <div className="space-y-2 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-200">
+                        <Clock className="h-3.5 w-3.5 text-amber-400" />
+                        자동 활동 시간대 (한국시간 KST)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleAddTimeSlot(s.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px] font-bold text-white hover:bg-zinc-800"
+                        >
+                          <Plus className="h-3 w-3" />
+                          시간 추가
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveScheduleTimes(s.id)}
+                          disabled={savingTimesId === s.id}
+                          className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/30 disabled:opacity-50"
+                        >
+                          {savingTimesId === s.id ? "저장 중..." : "시간 저장"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {(scheduleTimesMap[s.id] || []).length === 0 ? (
+                      <p className="text-[11px] text-zinc-500">
+                        지정된 시간이 없습니다. 오른쪽 <strong>+ 시간 추가</strong> 버튼을 눌러
+                        원하는 실행 시각(예: 09:00, 14:30, 22:00)을 추가하세요.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {(scheduleTimesMap[s.id] || []).map((t, tIdx) => (
+                          <div
+                            key={`${s.id}-time-${tIdx}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1"
+                          >
+                            <input
+                              type="time"
+                              value={t}
+                              onChange={(e) =>
+                                handleChangeTimeSlot(s.id, tIdx, e.target.value)
+                              }
+                              className="bg-transparent text-xs font-medium text-white outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTimeSlot(s.id, tIdx)}
+                              aria-label="시간 삭제"
+                              className="rounded p-0.5 text-zinc-500 hover:text-rose-400"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {timesMsgMap[s.id] && (
+                      <div
+                        className={`text-[11px] font-medium ${
+                          timesMsgMap[s.id].type === "ok"
+                            ? "text-emerald-300"
+                            : "text-rose-300"
+                        }`}
+                      >
+                        {timesMsgMap[s.id].text}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

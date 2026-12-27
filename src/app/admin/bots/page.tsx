@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getAiConfigPublic } from "@/lib/ai-client";
 import { getBotProfileLogs, getBotProfilesConfig } from "@/lib/bot-profiles";
+import { getAllScheduleTimesMap } from "@/lib/bot-times";
 import { AdminBotManager } from "@/components/AdminBotManager";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export default async function AdminBotsPage() {
       getBotProfileLogs(),
     ]);
 
+  const scheduleTimesMap = await getAllScheduleTimesMap(schedules.map((s) => s.id));
+
   return (
     <AdminBotManager
       initialAiConfig={aiConfig}
@@ -41,6 +44,7 @@ export default async function AdminBotsPage() {
         lastRunAt: s.lastRunAt ? s.lastRunAt.toISOString() : null,
         createdAt: s.createdAt.toISOString(),
       }))}
+      initialScheduleTimes={scheduleTimesMap}
       accounts={accounts}
       initialLogs={logs.map((l) => ({
         ...l,

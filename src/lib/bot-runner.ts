@@ -5,6 +5,7 @@ import {
   parseJsonPost,
   stripHtmlTags,
 } from "./ai-client";
+import { checkAndMarkScheduleSlotDue } from "./bot-times";
 
 const STORY_POST_POOL: Array<{ title: string; content: string }> = [
   {
@@ -213,6 +214,15 @@ export async function runBotSchedules({
       summary.skippedReason = "비활성 상태이거나 활동 기간 외입니다.";
       results.push(summary);
       continue;
+    }
+
+    if (!force) {
+      const slotCheck = await checkAndMarkScheduleSlotDue(sched.id, now);
+      if (!slotCheck.due) {
+        summary.skippedReason = slotCheck.reason || "지정된 활동 시간이 아닙니다.";
+        results.push(summary);
+        continue;
+      }
     }
 
     const accountIds = Array.isArray(sched.accountIds)
