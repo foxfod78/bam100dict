@@ -36,6 +36,7 @@ const AI_MODEL_PRESETS: Record<"openai" | "gemini", string[]> = {
     "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-1.5-flash",
+    "gemma-4-31b-it",
     "gemma-3-27b-it",
     "gemma-3-12b-it",
     "gemma-3-4b-it",
