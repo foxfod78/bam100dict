@@ -70,6 +70,15 @@ function makeDefaultBot(index: number): BotProfile {
   };
 }
 
+function getKstDateKey(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 function formatKst(iso: string): string {
   try {
     return new Intl.DateTimeFormat("ko-KR", {
@@ -280,7 +289,40 @@ export function BotPersonaManager({
       {/* Per-Bot Cards */}
       <div className="space-y-4">
         {config.bots.map((bot, idx) => {
-          const botLogCount = logs.filter((l) => l.botId === bot.id).length;
+          const botLogs = logs.filter((l) => l.botId === bot.id);
+          const botLogCount = botLogs.length;
+          const todayKst = getKstDateKey(new Date());
+          const todayLogs = botLogs.filter(
+            (l) => getKstDateKey(new Date(l.createdAt)) === todayKst
+          );
+
+          const countToday = (
+            board: BotProfileLog["board"],
+            action: BotProfileLog["action"]
+          ) => todayLogs.filter((l) => l.board === board && l.action === action).length;
+
+          const postTarget =
+            (bot.posts.stories.enabled ? bot.posts.stories.dailyLimit : 0) +
+            (bot.posts.guides.enabled ? bot.posts.guides.dailyLimit : 0) +
+            (bot.posts.consult.enabled ? bot.posts.consult.dailyLimit : 0);
+          const postDone =
+            (bot.posts.stories.enabled ? Math.min(countToday("stories", "POST"), bot.posts.stories.dailyLimit) : 0) +
+            (bot.posts.guides.enabled ? Math.min(countToday("guides", "POST"), bot.posts.guides.dailyLimit) : 0) +
+            (bot.posts.consult.enabled ? Math.min(countToday("consult", "POST"), bot.posts.consult.dailyLimit) : 0);
+
+          const commentTarget =
+            (bot.comments.stories.enabled ? bot.comments.stories.dailyLimit : 0) +
+            (bot.comments.guides.enabled ? bot.comments.guides.dailyLimit : 0) +
+            (bot.comments.consult.enabled ? bot.comments.consult.dailyLimit : 0) +
+            (bot.comments.terms.enabled ? bot.comments.terms.dailyLimit : 0);
+          const commentDone =
+            (bot.comments.stories.enabled ? Math.min(countToday("stories", "COMMENT"), bot.comments.stories.dailyLimit) : 0) +
+            (bot.comments.guides.enabled ? Math.min(countToday("guides", "COMMENT"), bot.comments.guides.dailyLimit) : 0) +
+            (bot.comments.consult.enabled ? Math.min(countToday("consult", "COMMENT"), bot.comments.consult.dailyLimit) : 0) +
+            (bot.comments.terms.enabled ? Math.min(countToday("terms", "COMMENT"), bot.comments.terms.dailyLimit) : 0);
+
+          const totalRemaining = Math.max(0, postTarget - postDone) + Math.max(0, commentTarget - commentDone);
+
           return (
             <div
               key={bot.id}
@@ -361,6 +403,29 @@ export function BotPersonaManager({
                 </div>
               </div>
 
+              {/* Today (KST) Status Summary Bar */}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/70 px-3 py-2 text-[11px]">
+                <span className="font-semibold text-zinc-400">오늘 현황 (KST)</span>
+                <span className="rounded-md bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-200">
+                  글 작성 {postDone} / {postTarget}개
+                </span>
+                <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-200">
+                  댓글·답변 {commentDone} / {commentTarget}개
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 font-bold ${
+                    totalRemaining > 0
+                      ? "bg-amber-500/15 text-amber-300"
+                      : "bg-emerald-500/15 text-emerald-300"
+                  }`}
+                >
+                  {totalRemaining > 0 ? `잔여 ${totalRemaining}개` : "오늘 목표 완료"}
+                </span>
+                <span className="text-[10px] text-zinc-500">
+                  · 쪽지 회신 0 / 발신 0 (연동 대기)
+                </span>
+              </div>
+
               {/* Persona */}
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-zinc-400">
@@ -407,6 +472,15 @@ export function BotPersonaManager({
                           </label>
                           {toggle.enabled && (
                             <div className="flex items-center gap-1 text-[11px] text-zinc-400">
+                              <span
+                                className={`mr-1 rounded px-1 py-0.5 text-[10px] font-semibold ${
+                                  countToday(key, "POST") >= toggle.dailyLimit
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "bg-zinc-800 text-zinc-300"
+                                }`}
+                              >
+                                {countToday(key, "POST")}/{toggle.dailyLimit}
+                              </span>
                               <input
                                 type="number"
                                 min={0}
@@ -505,6 +579,15 @@ export function BotPersonaManager({
                         </label>
                         {toggle.enabled && (
                           <div className="flex items-center gap-1 text-[11px] text-zinc-400">
+                            <span
+                              className={`mr-1 rounded px-1 py-0.5 text-[10px] font-semibold ${
+                                countToday(key, "COMMENT") >= toggle.dailyLimit
+                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : "bg-zinc-800 text-zinc-300"
+                              }`}
+                            >
+                              {countToday(key, "COMMENT")}/{toggle.dailyLimit}
+                            </span>
                             <input
                               type="number"
                               min={0}
