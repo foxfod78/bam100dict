@@ -5,6 +5,7 @@ import {
   parseJsonPost,
   stripHtmlTags,
 } from "./ai-client";
+import { normalizeTimeList } from "./bot-times";
 
 const BOT_PROFILES_KEY = "bot_profiles_config";
 const BOT_PROFILE_LOGS_KEY = "bot_profile_logs";
@@ -36,6 +37,7 @@ export interface BotProfile {
     createEnabled: boolean;
     replyEnabled: boolean;
   };
+  scheduleTimes: string[];
 }
 
 export interface BotProfilesConfig {
@@ -82,6 +84,7 @@ export function createDefaultBotProfile(index: number): BotProfile {
       createEnabled: false,
       replyEnabled: false,
     },
+    scheduleTimes: [],
   };
 }
 
@@ -141,6 +144,7 @@ export function normalizeBotProfilesConfig(raw: unknown): BotProfilesConfig {
         createEnabled: Boolean(notesObj.createEnabled),
         replyEnabled: Boolean(notesObj.replyEnabled),
       },
+      scheduleTimes: normalizeTimeList(b.scheduleTimes),
     });
   }
 
@@ -283,6 +287,60 @@ export interface BotProfileRunResult {
   logs: BotProfileLog[];
 }
 
+function getKstDateAndMinutes(now: Date): { dateKey: string; minutesOfDay: number } {
+  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(kst.getUTCDate()).padStart(2, "0");
+  return {
+    dateKey: `${y}-${m}-${d}`,
+    minutesOfDay: kst.getUTCHours() * 60 + kst.getUTCMinutes(),
+  };
+}
+
+async function checkAndMarkBotProfileSlotDue(
+  botId: string,
+  scheduleTimes: string[],
+  now: Date
+): Promise<{ due: boolean; reason?: string }> {
+  const times = normalizeTimeList(scheduleTimes);
+  if (times.length === 0) return { due: true };
+
+  const { dateKey, minutesOfDay } = getKstDateAndMinutes(now);
+  const firedKey = `bot_profile_fired:${botId}`;
+  const firedRow = await prisma.siteConfig.findUnique({ where: { key: firedKey } });
+  let firedSlots: string[] = [];
+  try {
+    const parsed = firedRow ? JSON.parse(firedRow.value) : [];
+    if (Array.isArray(parsed)) firedSlots = parsed.filter((s) => typeof s === "string");
+  } catch {
+    firedSlots = [];
+  }
+
+  const todayPrefix = `${dateKey}@`;
+  const todayFired = new Set(firedSlots.filter((s) => s.startsWith(todayPrefix)));
+
+  for (const hhmm of times) {
+    const [h, m] = hhmm.split(":").map(Number);
+    const diff = minutesOfDay - (h * 60 + m);
+    const slotToken = `${dateKey}@${hhmm}`;
+    if (diff >= 0 && diff <= 14 && !todayFired.has(slotToken)) {
+      todayFired.add(slotToken);
+      await prisma.siteConfig.upsert({
+        where: { key: firedKey },
+        update: { value: JSON.stringify(Array.from(todayFired)) },
+        create: { key: firedKey, value: JSON.stringify(Array.from(todayFired)) },
+      });
+      return { due: true };
+    }
+  }
+
+  return {
+    due: false,
+    reason: `지정된 스케줄(${times.join(", ")} KST)이 아닙니다.`,
+  };
+}
+
 export async function runBotProfiles({
   botId,
   force = false,
@@ -316,6 +374,19 @@ export async function runBotProfiles({
       res.skippedReason = "봇이 비활성화(OFF) 상태입니다.";
       results.push(res);
       continue;
+    }
+
+    if (!force) {
+      const slotCheck = await checkAndMarkBotProfileSlotDue(
+        bot.id,
+        bot.scheduleTimes || [],
+        new Date()
+      );
+      if (!slotCheck.due) {
+        res.skippedReason = slotCheck.reason || "지정된 활동 시간이 아닙니다.";
+        results.push(res);
+        continue;
+      }
     }
 
     if (!bot.accountId) {

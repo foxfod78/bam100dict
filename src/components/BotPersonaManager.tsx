@@ -3,13 +3,16 @@
 import { useState } from "react";
 import {
   Bot,
+  Clock,
   History,
   Loader2,
   Mail,
   MessageSquare,
   PenSquare,
   Play,
+  Plus,
   Save,
+  Trash2,
 } from "lucide-react";
 import type {
   BotProfile,
@@ -63,6 +66,7 @@ function makeDefaultBot(index: number): BotProfile {
       createEnabled: false,
       replyEnabled: false,
     },
+    scheduleTimes: [],
   };
 }
 
@@ -528,6 +532,70 @@ export function BotPersonaManager({
                     현재 밤의 백과에는 쪽지(DM) 테이블이 없어 설정만 저장됩니다. (Meetle 연동 시 바로 활용 가능)
                   </p>
                 </div>
+              </div>
+
+              {/* Per-Bot Schedule Times (KST) */}
+              <div className="space-y-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-white">
+                    <Clock className="h-3.5 w-3.5 text-amber-400" />
+                    스케줄 (자동 활동 시간대 · KST)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBot(idx, (b) => ({
+                        ...b,
+                        scheduleTimes: [...(b.scheduleTimes || []), "12:00"],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-zinc-800"
+                  >
+                    <Plus className="h-3 w-3" />
+                    시간 추가
+                  </button>
+                </div>
+
+                {(bot.scheduleTimes || []).length === 0 ? (
+                  <p className="text-[11px] text-zinc-500">
+                    지정된 시간이 없습니다. <strong>+ 시간 추가</strong>를 눌러 원하는 실행 시각(예: 09:00, 14:30, 22:00)을 추가한 뒤 상단 <strong>전체 봇 저장</strong>을 눌러주세요.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {(bot.scheduleTimes || []).map((t, tIdx) => (
+                      <div
+                        key={`${bot.id}-sched-${tIdx}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1"
+                      >
+                        <input
+                          type="time"
+                          value={t}
+                          onChange={(e) =>
+                            updateBot(idx, (b) => {
+                              const next = [...(b.scheduleTimes || [])];
+                              next[tIdx] = e.target.value;
+                              return { ...b, scheduleTimes: next };
+                            })
+                          }
+                          className="bg-transparent text-xs font-medium text-white outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateBot(idx, (b) => ({
+                              ...b,
+                              scheduleTimes: (b.scheduleTimes || []).filter((_, i) => i !== tIdx),
+                            }))
+                          }
+                          aria-label="시간 삭제"
+                          className="rounded p-0.5 text-zinc-500 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           );
