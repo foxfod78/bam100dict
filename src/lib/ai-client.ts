@@ -76,6 +76,94 @@ export async function getAiConfigPublic(): Promise<AiConfigPublic> {
   };
 }
 
+const GEMMA_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const GEMMA_EXTRA_RETRIES = 2;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGeminiGenerate({
+  targetModel,
+  apiKey,
+  finalSystem,
+  prompt,
+  maxTokens,
+  temperature,
+}: {
+  targetModel: string;
+  apiKey: string;
+  finalSystem: string;
+  prompt: string;
+  maxTokens: number;
+  temperature: number;
+}): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const isGemma = targetModel.toLowerCase().includes("gemma");
+    const requestBody = isGemma
+      ? {
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `[역할 및 작성 지침]\n${finalSystem}\n\n[요청]\n${prompt}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature,
+            maxOutputTokens: maxTokens,
+          },
+        }
+      : {
+          systemInstruction: {
+            parts: [{ text: finalSystem }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: prompt }],
+            },
+          ],
+          generationConfig: {
+            temperature,
+            maxOutputTokens: maxTokens,
+          },
+        };
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify(requestBody),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg = data?.error?.message || `Gemini API 오류 (HTTP ${res.status})`;
+      throw new Error(errMsg);
+    }
+
+    const text =
+      data?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p?.text || "")
+        .join("")
+        .trim() || "";
+    if (!text) {
+      throw new Error("Gemini 응답이 비어 있습니다.");
+    }
+    return text;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function generateAiText({
   prompt,
   systemPrompt,
@@ -119,70 +207,68 @@ export async function generateAiText({
     .filter(Boolean)
     .join("\n");
 
+  if (provider === "gemini") {
+    const isGemma = model.toLowerCase().includes("gemma");
+    if (!isGemma) {
+      return callGeminiGenerate({
+        targetModel: model,
+        apiKey,
+        finalSystem,
+        prompt,
+        maxTokens,
+        temperature,
+      });
+    }
+
+    const totalAttempts = 1 + GEMMA_EXTRA_RETRIES;
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+      try {
+        return await callGeminiGenerate({
+          targetModel: model,
+          apiKey,
+          finalSystem,
+          prompt,
+          maxTokens,
+          temperature,
+        });
+      } catch (err) {
+        lastError = err;
+        console.warn(
+          `[ai-client] Gemma (${model}) attempt ${attempt}/${totalAttempts} failed:`,
+          err instanceof Error ? err.message : err
+        );
+        if (attempt < totalAttempts) {
+          await sleep(1000 * attempt);
+        }
+      }
+    }
+
+    console.warn(
+      `[ai-client] Gemma (${model}) failed ${totalAttempts} times. Falling back to ${GEMMA_FALLBACK_MODEL}.`
+    );
+    try {
+      return await callGeminiGenerate({
+        targetModel: GEMMA_FALLBACK_MODEL,
+        apiKey,
+        finalSystem,
+        prompt,
+        maxTokens,
+        temperature,
+      });
+    } catch (fallbackErr) {
+      const gemmaMsg = lastError instanceof Error ? lastError.message : "Gemma 호출 실패";
+      const fbMsg = fallbackErr instanceof Error ? fallbackErr.message : "Fallback 호출 실패";
+      throw new Error(
+        `${model} ${totalAttempts}회 시도 실패(${gemmaMsg}) 및 ${GEMMA_FALLBACK_MODEL} 대체 실패(${fbMsg})`
+      );
+    }
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
-    if (provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const isGemma = model.toLowerCase().startsWith("gemma");
-      const requestBody = isGemma
-        ? {
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  {
-                    text: `[역할 및 작성 지침]\n${finalSystem}\n\n[요청]\n${prompt}`,
-                  },
-                ],
-              },
-            ],
-            generationConfig: {
-              temperature,
-              maxOutputTokens: maxTokens,
-            },
-          }
-        : {
-            systemInstruction: {
-              parts: [{ text: finalSystem }],
-            },
-            contents: [
-              {
-                role: "user",
-                parts: [{ text: prompt }],
-              },
-            ],
-            generationConfig: {
-              temperature,
-              maxOutputTokens: maxTokens,
-            },
-          };
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify(requestBody),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const errMsg = data?.error?.message || `Gemini API 오류 (HTTP ${res.status})`;
-        throw new Error(errMsg);
-      }
-
-      const text =
-        data?.candidates?.[0]?.content?.parts
-          ?.map((p: { text?: string }) => p?.text || "")
-          .join("")
-          .trim() || "";
-      if (!text) {
-        throw new Error("Gemini 응답이 비어 있습니다.");
-      }
-      return text;
-    }
-
     // OpenAI compatible chat completions
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
