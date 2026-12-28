@@ -112,6 +112,10 @@ export function AdminShoppingManager({
   const [manualIsDeal, setManualIsDeal] = useState(false);
   const [manualIsPinned, setManualIsPinned] = useState(false);
   const [savingManual, setSavingManual] = useState(false);
+  const [fetchingManualMeta, setFetchingManualMeta] = useState(false);
+  const [manualMetaWarning, setManualMetaWarning] = useState("");
+  const [manualExternalId, setManualExternalId] = useState("");
+  const [manualOriginUrl, setManualOriginUrl] = useState("");
 
   // Ordering state
   const [reordering, setReordering] = useState(false);
@@ -191,6 +195,44 @@ export function AdminShoppingManager({
     }
   }
 
+  async function handleFetchManualMeta(targetUrl?: string) {
+    const url = (targetUrl ?? manualAffiliateUrl).trim();
+    if (!url || !/^https?:\/\//i.test(url)) return;
+    setFetchingManualMeta(true);
+    setManualMetaWarning("");
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/shopping/fetch-meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setManualMetaWarning(data.error || "상품 정보를 자동으로 가져오지 못했습니다.");
+        return;
+      }
+      if (data.platform === "aliexpress" || data.platform === "coupang") {
+        setManualPlatform(data.platform);
+      }
+      if (data.externalProductId) setManualExternalId(String(data.externalProductId));
+      if (data.originUrl) setManualOriginUrl(String(data.originUrl));
+      if (data.title) setManualTitle(String(data.title));
+      if (data.imageUrl) setManualImageUrl(String(data.imageUrl));
+      if (data.price && Number(data.price) > 0) setManualPrice(String(data.price));
+      if (data.fetchWarning) {
+        setManualMetaWarning(String(data.fetchWarning));
+      } else {
+        setNotice({
+          type: "ok",
+          text: "트래킹 링크에서 상품 정보를 자동으로 가져왔습니다. 확인 후 [수동 상품 등록]을 눌러주세요.",
+        });
+      }
+    } finally {
+      setFetchingManualMeta(false);
+    }
+  }
+
   async function handleSaveManualProduct(e: React.FormEvent) {
     e.preventDefault();
     if (!manualCategoryId || !manualTitle.trim() || !manualAffiliateUrl.trim()) return;
@@ -201,12 +243,14 @@ export function AdminShoppingManager({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          externalProductId: manualExternalId || undefined,
           platform: manualPlatform,
           categoryId: manualCategoryId,
           title: manualTitle.trim(),
           price: Number(manualPrice || 0),
           imageUrl: manualImageUrl.trim(),
           affiliateUrl: manualAffiliateUrl.trim(),
+          originUrl: manualOriginUrl || undefined,
           isRocket: manualPlatform === "coupang" ? manualIsRocket : false,
           isDeal: manualIsDeal,
           isPinned: manualIsPinned,
@@ -222,6 +266,9 @@ export function AdminShoppingManager({
       setManualPrice("");
       setManualImageUrl("");
       setManualAffiliateUrl("");
+      setManualExternalId("");
+      setManualOriginUrl("");
+      setManualMetaWarning("");
       setManualIsRocket(false);
       setManualIsDeal(false);
       setManualIsPinned(false);
@@ -870,18 +917,46 @@ export function AdminShoppingManager({
             )}
           </div>
           <div className="space-y-2.5">
-            <input
-              type="url"
-              value={manualAffiliateUrl}
-              onChange={(e) => setManualAffiliateUrl(e.target.value)}
-              required
-              placeholder={
-                manualPlatform === "aliexpress"
-                  ? "제휴 링크 * (예: https://s.click.aliexpress.com/e/...)"
-                  : "제휴 링크 * (예: https://link.coupang.com/a/...)"
-              }
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
-            />
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="url"
+                value={manualAffiliateUrl}
+                onChange={(e) => setManualAffiliateUrl(e.target.value)}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData("text").trim();
+                  if (/^https?:\/\//i.test(pasted) && !manualTitle.trim()) {
+                    setTimeout(() => {
+                      void handleFetchManualMeta(pasted);
+                    }, 50);
+                  }
+                }}
+                required
+                placeholder={
+                  manualPlatform === "aliexpress"
+                    ? "트래킹 링크 붙여넣기 * (예: https://s.click.aliexpress.com/e/...)"
+                    : "트래킹 링크 붙여넣기 * (예: https://link.coupang.com/a/...)"
+                }
+                className="min-w-[220px] flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
+              />
+              <button
+                type="button"
+                disabled={fetchingManualMeta || !/^https?:\/\//i.test(manualAffiliateUrl.trim())}
+                onClick={() => handleFetchManualMeta()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-700 disabled:opacity-50"
+              >
+                {fetchingManualMeta ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5 text-orange-300" />
+                )}
+                {fetchingManualMeta ? "불러오는 중..." : "정보 자동 조회"}
+              </button>
+            </div>
+            {manualMetaWarning && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+                {manualMetaWarning}
+              </div>
+            )}
             <div className="grid gap-2 sm:grid-cols-2">
               <input
                 type="text"
