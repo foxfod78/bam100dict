@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { listShoppingProducts, upsertShoppingProduct } from "@/lib/shopping";
+import { detectShoppingPlatform, listShoppingProducts, upsertShoppingProduct } from "@/lib/shopping";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -31,23 +31,32 @@ export async function POST(req: Request) {
         continue;
       }
 
+      const platform = detectShoppingPlatform(
+        affiliateUrl,
+        typeof item.platform === "string" ? item.platform : undefined
+      );
       const externalProductId =
         String(item.externalProductId ?? "").trim() ||
-        `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        `${platform === "aliexpress" ? "ali" : "manual"}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
       const row = await upsertShoppingProduct({
         externalProductId,
+        platform,
         categoryId,
         title,
         price: Number(item.price ?? 0),
         imageUrl: String(item.imageUrl ?? ""),
         affiliateUrl,
         originUrl: String(item.originUrl ?? ""),
-        isRocket: Boolean(item.isRocket),
+        isRocket: platform === "coupang" ? Boolean(item.isRocket) : false,
         isFreeShipping: Boolean(item.isFreeShipping),
         isDeal: Boolean(item.isDeal),
         isPinned: Boolean(item.isPinned),
         isVisible: item.isVisible !== false,
+        sortOrder:
+          item.sortOrder !== undefined && Number.isFinite(Number(item.sortOrder))
+            ? Number(item.sortOrder)
+            : undefined,
         sourceKeyword: item.sourceKeyword ? String(item.sourceKeyword) : null,
       });
       saved.push(row);

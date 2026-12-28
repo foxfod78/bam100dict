@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ExternalLink, Flame, Rocket, Search, ShoppingBag, Sparkles } from "lucide-react";
-import type { ShoppingCategoryRow, ShoppingProductRow } from "@/lib/shopping";
+import type { ShoppingCategoryRow, ShoppingPlatform, ShoppingProductRow } from "@/lib/shopping";
 
 function trackClick(productId: string) {
   try {
@@ -64,8 +64,19 @@ function ProductCard({ product }: { product: ShoppingProductRow }) {
 
       <div className="flex flex-1 flex-col p-3.5">
         <div className="mb-1 flex items-center justify-between gap-2 text-[10px] text-zinc-400">
-          <span className="truncate">{product.categoryName}</span>
-          {product.isRocket && (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 font-bold ${
+                product.platform === "aliexpress"
+                  ? "bg-orange-500/20 text-orange-300"
+                  : "bg-sky-500/15 text-sky-300"
+              }`}
+            >
+              {product.platform === "aliexpress" ? "알리" : "쿠팡"}
+            </span>
+            <span className="truncate">{product.categoryName}</span>
+          </div>
+          {product.platform === "coupang" && product.isRocket && (
             <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-300">
               <Rocket className="h-2.5 w-2.5" />
               로켓배송
@@ -99,6 +110,7 @@ export function ShoppingClient({
   products: ShoppingProductRow[];
 }) {
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedPlatform, setSelectedPlatform] = useState<"all" | ShoppingPlatform>("all");
   const [onlyRocket, setOnlyRocket] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recommended" | "popular" | "price_asc" | "price_desc">(
@@ -109,10 +121,16 @@ export function ShoppingClient({
     return products.filter((p) => p.isDeal);
   }, [products]);
 
+  const hasAliProducts = useMemo(
+    () => products.some((p) => p.platform === "aliexpress"),
+    [products]
+  );
+
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = products.filter((p) => {
       if (selectedCategory !== "all" && p.categorySlug !== selectedCategory) return false;
+      if (selectedPlatform !== "all" && p.platform !== selectedPlatform) return false;
       if (onlyRocket && !p.isRocket) return false;
       if (q && !p.title.toLowerCase().includes(q) && !p.categoryName.toLowerCase().includes(q)) {
         return false;
@@ -122,21 +140,31 @@ export function ShoppingClient({
 
     const sorted = [...list];
     if (sort === "popular") {
-      sorted.sort((a, b) => b.clickCount - a.clickCount || Number(b.isPinned) - Number(a.isPinned));
+      sorted.sort(
+        (a, b) =>
+          b.clickCount - a.clickCount ||
+          Number(b.isPinned) - Number(a.isPinned) ||
+          a.sortOrder - b.sortOrder
+      );
     } else if (sort === "price_asc") {
-      sorted.sort((a, b) => (a.price || Number.MAX_SAFE_INTEGER) - (b.price || Number.MAX_SAFE_INTEGER));
+      sorted.sort(
+        (a, b) =>
+          (a.price || Number.MAX_SAFE_INTEGER) - (b.price || Number.MAX_SAFE_INTEGER) ||
+          a.sortOrder - b.sortOrder
+      );
     } else if (sort === "price_desc") {
-      sorted.sort((a, b) => b.price - a.price);
+      sorted.sort((a, b) => b.price - a.price || a.sortOrder - b.sortOrder);
     } else {
       sorted.sort(
         (a, b) =>
           Number(b.isPinned) - Number(a.isPinned) ||
+          a.sortOrder - b.sortOrder ||
           Number(b.isDeal) - Number(a.isDeal) ||
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
     }
     return sorted;
-  }, [products, selectedCategory, onlyRocket, query, sort]);
+  }, [products, selectedCategory, selectedPlatform, onlyRocket, query, sort]);
 
   return (
     <div className="space-y-6">
@@ -154,11 +182,11 @@ export function ShoppingClient({
         <span className="text-xs text-zinc-500">전체 {products.length.toLocaleString()}개 상품</span>
       </div>
 
-      {/* Coupang Partners Disclosure (clearly visible, calm styling) */}
+      {/* Affiliate Disclosure (clearly visible, calm styling) */}
       <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-4 py-2.5 text-center text-xs text-zinc-300">
-        이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+        이 포스팅은 쿠팡 파트너스 및 알리익스프레스 어필리에이트 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
         <span className="ml-2 hidden text-zinc-500 sm:inline">
-          · 가격 및 재고는 쿠팡 기준과 다를 수 있습니다.
+          · 가격 및 재고는 각 쇼핑몰 기준과 다를 수 있습니다.
         </span>
       </div>
 
@@ -224,18 +252,50 @@ export function ShoppingClient({
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setOnlyRocket((prev) => !prev)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              onlyRocket
-                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <Rocket className="h-3.5 w-3.5" />
-            로켓배송만
-          </button>
+          {hasAliProducts && (
+            <div className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
+              {(
+                [
+                  { id: "all", label: "전체 몰" },
+                  { id: "coupang", label: "쿠팡" },
+                  { id: "aliexpress", label: "알리" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlatform(tab.id);
+                    if (tab.id === "aliexpress") setOnlyRocket(false);
+                  }}
+                  className={`rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                    selectedPlatform === tab.id
+                      ? tab.id === "aliexpress"
+                        ? "bg-orange-500/20 text-orange-300"
+                        : "bg-zinc-800 text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {selectedPlatform !== "aliexpress" && (
+            <button
+              type="button"
+              onClick={() => setOnlyRocket((prev) => !prev)}
+              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                onlyRocket
+                  ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                  : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Rocket className="h-3.5 w-3.5" />
+              로켓배송만
+            </button>
+          )}
 
           <select
             value={sort}

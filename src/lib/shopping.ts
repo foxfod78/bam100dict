@@ -10,9 +10,12 @@ export interface ShoppingCategoryRow {
   isActive: boolean;
 }
 
+export type ShoppingPlatform = "coupang" | "aliexpress";
+
 export interface ShoppingProductRow {
   id: string;
   externalProductId: string;
+  platform: ShoppingPlatform;
   categoryId: string;
   categoryName: string;
   categorySlug: string;
@@ -26,10 +29,27 @@ export interface ShoppingProductRow {
   isDeal: boolean;
   isPinned: boolean;
   isVisible: boolean;
+  sortOrder: number;
   clickCount: number;
   sourceKeyword: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export function detectShoppingPlatform(url: string, explicit?: string): ShoppingPlatform {
+  if (explicit === "aliexpress" || explicit === "coupang") {
+    return explicit;
+  }
+  const lower = (url || "").toLowerCase();
+  if (
+    lower.includes("aliexpress.") ||
+    lower.includes("s.click.aliexpress.") ||
+    lower.includes("ali.ski") ||
+    lower.includes("a.aliexpress.")
+  ) {
+    return "aliexpress";
+  }
+  return "coupang";
 }
 
 const DEFAULT_CATEGORIES = [
@@ -82,8 +102,23 @@ export async function ensureShoppingTables(): Promise<void> {
       `);
 
       await prisma.$executeRawUnsafe(`
+        ALTER TABLE shopping_products
+        ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT 'coupang'
+      `);
+
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE shopping_products
+        ADD COLUMN IF NOT EXISTS sort_order INT NOT NULL DEFAULT 0
+      `);
+
+      await prisma.$executeRawUnsafe(`
         CREATE INDEX IF NOT EXISTS idx_shopping_products_visible_cat
         ON shopping_products (is_visible, category_id, is_pinned DESC, is_deal DESC, created_at DESC)
+      `);
+
+      await prisma.$executeRawUnsafe(`
+        CREATE INDEX IF NOT EXISTS idx_shopping_products_sort_order
+        ON shopping_products (is_visible, is_pinned DESC, sort_order ASC, is_deal DESC, created_at DESC)
       `);
 
       const countRows = await prisma.$queryRawUnsafe<Array<{ cnt: bigint }>>(
@@ -154,6 +189,7 @@ export async function listShoppingCategories(onlyActive = false): Promise<Shoppi
 type RawProductRow = {
   id: string;
   external_product_id: string;
+  platform: string | null;
   category_id: string;
   category_name: string;
   category_slug: string;
@@ -167,6 +203,7 @@ type RawProductRow = {
   is_deal: boolean;
   is_pinned: boolean;
   is_visible: boolean;
+  sort_order: number | null;
   click_count: number;
   source_keyword: string | null;
   created_at: Date;
@@ -177,6 +214,7 @@ function mapProduct(r: RawProductRow): ShoppingProductRow {
   return {
     id: r.id,
     externalProductId: r.external_product_id,
+    platform: detectShoppingPlatform(r.affiliate_url, r.platform ?? undefined),
     categoryId: r.category_id,
     categoryName: r.category_name,
     categorySlug: r.category_slug,
@@ -190,6 +228,7 @@ function mapProduct(r: RawProductRow): ShoppingProductRow {
     isDeal: Boolean(r.is_deal),
     isPinned: Boolean(r.is_pinned),
     isVisible: Boolean(r.is_visible),
+    sortOrder: Number(r.sort_order) || 0,
     clickCount: Number(r.click_count) || 0,
     sourceKeyword: r.source_keyword,
     createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
@@ -200,6 +239,7 @@ function mapProduct(r: RawProductRow): ShoppingProductRow {
 export async function listShoppingProducts(options: {
   onlyVisible?: boolean;
   categorySlug?: string;
+  platform?: ShoppingPlatform;
   onlyDeals?: boolean;
   onlyRocket?: boolean;
   q?: string;
@@ -218,6 +258,10 @@ export async function listShoppingProducts(options: {
     params.push(options.categorySlug);
     whereClauses.push(`c.slug = $${params.length}`);
   }
+  if (options.platform) {
+    params.push(options.platform);
+    whereClauses.push(`p.platform = $${params.length}`);
+  }
   if (options.onlyDeals) {
     whereClauses.push(`p.is_deal = TRUE`);
   }
@@ -231,16 +275,16 @@ export async function listShoppingProducts(options: {
 
   const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
-  let orderSql = `ORDER BY p.is_pinned DESC, p.is_deal DESC, p.created_at DESC`;
+  let orderSql = `ORDER BY p.is_pinned DESC, p.sort_order ASC, p.is_deal DESC, p.created_at DESC`;
   switch (options.sort) {
     case "popular":
-      orderSql = `ORDER BY p.click_count DESC, p.is_pinned DESC, p.created_at DESC`;
+      orderSql = `ORDER BY p.click_count DESC, p.is_pinned DESC, p.sort_order ASC, p.created_at DESC`;
       break;
     case "price_asc":
-      orderSql = `ORDER BY p.price ASC, p.created_at DESC`;
+      orderSql = `ORDER BY p.price ASC, p.sort_order ASC, p.created_at DESC`;
       break;
     case "price_desc":
-      orderSql = `ORDER BY p.price DESC, p.created_at DESC`;
+      orderSql = `ORDER BY p.price DESC, p.sort_order ASC, p.created_at DESC`;
       break;
     case "latest":
       orderSql = `ORDER BY p.created_at DESC`;
@@ -253,6 +297,7 @@ export async function listShoppingProducts(options: {
       SELECT
         p.id,
         p.external_product_id,
+        p.platform,
         p.category_id,
         c.name AS category_name,
         c.slug AS category_slug,
@@ -266,6 +311,7 @@ export async function listShoppingProducts(options: {
         p.is_deal,
         p.is_pinned,
         p.is_visible,
+        p.sort_order,
         p.click_count,
         p.source_keyword,
         p.created_at,
@@ -284,6 +330,7 @@ export async function listShoppingProducts(options: {
 
 export async function upsertShoppingProduct(input: {
   externalProductId: string;
+  platform?: ShoppingPlatform;
   categoryId: string;
   title: string;
   price: number;
@@ -295,6 +342,7 @@ export async function upsertShoppingProduct(input: {
   isDeal?: boolean;
   isPinned?: boolean;
   isVisible?: boolean;
+  sortOrder?: number;
   sourceKeyword?: string | null;
 }): Promise<ShoppingProductRow> {
   await ensureShoppingTables();
@@ -304,26 +352,30 @@ export async function upsertShoppingProduct(input: {
   const price = Math.max(0, Math.round(Number(input.price) || 0));
   const imageUrl = input.imageUrl.trim();
   const affiliateUrl = input.affiliateUrl.trim();
+  const platform = detectShoppingPlatform(affiliateUrl, input.platform);
   const originUrl = (input.originUrl ?? "").trim();
-  const isRocket = Boolean(input.isRocket);
+  const isRocket = platform === "coupang" ? Boolean(input.isRocket) : false;
   const isFreeShipping = Boolean(input.isFreeShipping);
   const isDeal = Boolean(input.isDeal);
   const isPinned = Boolean(input.isPinned);
   const isVisible = input.isVisible !== false;
+  const hasExplicitSort = typeof input.sortOrder === "number" && Number.isFinite(input.sortOrder);
+  const sortOrder = hasExplicitSort ? Math.round(input.sortOrder as number) : 0;
   const sourceKeyword = input.sourceKeyword ?? null;
 
   await prisma.$executeRaw`
     INSERT INTO shopping_products (
-      id, external_product_id, category_id, title, price, image_url,
+      id, external_product_id, platform, category_id, title, price, image_url,
       affiliate_url, origin_url, is_rocket, is_free_shipping, is_deal,
-      is_pinned, is_visible, source_keyword
+      is_pinned, is_visible, sort_order, source_keyword
     )
     VALUES (
-      ${id}, ${extId}, ${input.categoryId}, ${title}, ${price}, ${imageUrl},
+      ${id}, ${extId}, ${platform}, ${input.categoryId}, ${title}, ${price}, ${imageUrl},
       ${affiliateUrl}, ${originUrl}, ${isRocket}, ${isFreeShipping}, ${isDeal},
-      ${isPinned}, ${isVisible}, ${sourceKeyword}
+      ${isPinned}, ${isVisible}, ${sortOrder}, ${sourceKeyword}
     )
     ON CONFLICT (external_product_id) DO UPDATE SET
+      platform = EXCLUDED.platform,
       category_id = EXCLUDED.category_id,
       title = EXCLUDED.title,
       price = EXCLUDED.price,
@@ -335,17 +387,18 @@ export async function upsertShoppingProduct(input: {
       is_deal = EXCLUDED.is_deal,
       is_pinned = EXCLUDED.is_pinned,
       is_visible = EXCLUDED.is_visible,
+      sort_order = CASE WHEN ${hasExplicitSort} THEN EXCLUDED.sort_order ELSE shopping_products.sort_order END,
       source_keyword = COALESCE(EXCLUDED.source_keyword, shopping_products.source_keyword),
       updated_at = NOW()
   `;
 
   const rows = await prisma.$queryRaw<RawProductRow[]>`
     SELECT
-      p.id, p.external_product_id, p.category_id,
+      p.id, p.external_product_id, p.platform, p.category_id,
       c.name AS category_name, c.slug AS category_slug,
       p.title, p.price, p.image_url, p.affiliate_url, p.origin_url,
       p.is_rocket, p.is_free_shipping, p.is_deal, p.is_pinned, p.is_visible,
-      p.click_count, p.source_keyword, p.created_at, p.updated_at
+      p.sort_order, p.click_count, p.source_keyword, p.created_at, p.updated_at
     FROM shopping_products p
     JOIN shopping_categories c ON c.id = p.category_id
     WHERE p.external_product_id = ${extId}
@@ -353,6 +406,22 @@ export async function upsertShoppingProduct(input: {
   `;
 
   return mapProduct(rows[0]);
+}
+
+export async function reorderShoppingProducts(orderedIds: string[]): Promise<void> {
+  await ensureShoppingTables();
+  const cleanIds = Array.from(new Set(orderedIds.map((id) => id.trim()).filter(Boolean)));
+  if (cleanIds.length === 0) return;
+
+  await prisma.$transaction(
+    cleanIds.map((id, idx) =>
+      prisma.$executeRaw`
+        UPDATE shopping_products
+        SET sort_order = ${idx + 1}, updated_at = NOW()
+        WHERE id = ${id}
+      `
+    )
+  );
 }
 
 export async function recordShoppingProductClick(productId: string): Promise<string | null> {

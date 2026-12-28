@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Clock,
   Eye,
@@ -18,7 +20,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import type { ShoppingCategoryRow, ShoppingProductRow } from "@/lib/shopping";
+import type { ShoppingCategoryRow, ShoppingPlatform, ShoppingProductRow } from "@/lib/shopping";
 import type { CoupangSearchProduct } from "@/lib/coupang";
 import type { ShoppingSyncConfig } from "@/lib/shopping-sync";
 
@@ -99,6 +101,21 @@ export function AdminShoppingManager({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [importingSearch, setImportingSearch] = useState(false);
 
+  // Manual affiliate link form (AliExpress / Coupang)
+  const [manualPlatform, setManualPlatform] = useState<ShoppingPlatform>("aliexpress");
+  const [manualCategoryId, setManualCategoryId] = useState(initialCategories[0]?.id || "");
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualPrice, setManualPrice] = useState("");
+  const [manualImageUrl, setManualImageUrl] = useState("");
+  const [manualAffiliateUrl, setManualAffiliateUrl] = useState("");
+  const [manualIsRocket, setManualIsRocket] = useState(false);
+  const [manualIsDeal, setManualIsDeal] = useState(false);
+  const [manualIsPinned, setManualIsPinned] = useState(false);
+  const [savingManual, setSavingManual] = useState(false);
+
+  // Ordering state
+  const [reordering, setReordering] = useState(false);
+
   // New category form
   const [newCatName, setNewCatName] = useState("");
   const [newCatSlug, setNewCatSlug] = useState("");
@@ -145,6 +162,121 @@ export function AdminShoppingManager({
         : [...prev.runHoursKst, hour].sort((a, b) => a - b);
       return { ...prev, runHoursKst: next };
     });
+  }
+
+  async function handleToggleSyncEnabled() {
+    const nextEnabled = !syncConfig.enabled;
+    setNotice(null);
+    setSavingSync(true);
+    try {
+      const res = await fetch("/api/admin/shopping/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "자동 수집 상태 변경 실패" });
+        return;
+      }
+      if (data.config) setSyncConfig(data.config);
+      setNotice({
+        type: "ok",
+        text: nextEnabled
+          ? "API 자동 수집이 ON 되었습니다. 설정된 시간에 자동으로 상품을 가져옵니다."
+          : "API 자동 수집이 OFF 되었습니다. 수동 등록한 상품만 노출됩니다.",
+      });
+    } finally {
+      setSavingSync(false);
+    }
+  }
+
+  async function handleSaveManualProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!manualCategoryId || !manualTitle.trim() || !manualAffiliateUrl.trim()) return;
+    setNotice(null);
+    setSavingManual(true);
+    try {
+      const res = await fetch("/api/admin/shopping/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform: manualPlatform,
+          categoryId: manualCategoryId,
+          title: manualTitle.trim(),
+          price: Number(manualPrice || 0),
+          imageUrl: manualImageUrl.trim(),
+          affiliateUrl: manualAffiliateUrl.trim(),
+          isRocket: manualPlatform === "coupang" ? manualIsRocket : false,
+          isDeal: manualIsDeal,
+          isPinned: manualIsPinned,
+          isVisible: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "수동 상품 등록 실패" });
+        return;
+      }
+      setManualTitle("");
+      setManualPrice("");
+      setManualImageUrl("");
+      setManualAffiliateUrl("");
+      setManualIsRocket(false);
+      setManualIsDeal(false);
+      setManualIsPinned(false);
+      await reloadProducts();
+      setNotice({
+        type: "ok",
+        text: `[${manualPlatform === "aliexpress" ? "알리익스프레스" : "쿠팡"}] 수동 제휴 상품이 등록되었습니다.`,
+      });
+    } finally {
+      setSavingManual(false);
+    }
+  }
+
+  async function handleMoveProduct(index: number, direction: -1 | 1) {
+    const targetIndex = index + direction;
+    if (reordering || targetIndex < 0 || targetIndex >= products.length) return;
+    const nextList = [...products];
+    const [moved] = nextList.splice(index, 1);
+    nextList.splice(targetIndex, 0, moved);
+    setProducts(nextList);
+    setReordering(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/shopping/products/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedIds: nextList.map((p) => p.id) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        await reloadProducts();
+        setNotice({ type: "err", text: data.error || "노출 순서 저장 실패" });
+        return;
+      }
+      if (Array.isArray(data.products)) {
+        setProducts(data.products);
+      }
+      setNotice({ type: "ok", text: "상품 노출 순서가 저장되었습니다." });
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  async function handleUpdateSortOrder(id: string, value: number) {
+    if (!Number.isFinite(value)) return;
+    setNotice(null);
+    const res = await fetch(`/api/admin/shopping/products/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sortOrder: Math.round(value) }),
+    });
+    if (res.ok) {
+      await reloadProducts();
+      setNotice({ type: "ok", text: "노출 순서 값이 저장되었습니다." });
+    }
   }
 
   async function handleSaveSyncConfig() {
@@ -578,13 +710,23 @@ export function AdminShoppingManager({
         <div className="grid gap-4 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-4 sm:grid-cols-2">
           <div className="space-y-2">
             <label className="flex items-center justify-between gap-3 text-xs font-semibold text-zinc-200">
-              <span>스케줄러 활성화</span>
+              <span>
+                API 자동 수집{" "}
+                <span
+                  className={`ml-1 text-[11px] font-bold ${
+                    syncConfig.enabled ? "text-emerald-400" : "text-zinc-500"
+                  }`}
+                >
+                  ({syncConfig.enabled ? "ON" : "OFF"})
+                </span>
+              </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={syncConfig.enabled}
-                onClick={() => setSyncConfig((prev) => ({ ...prev, enabled: !prev.enabled }))}
-                className={`relative inline-flex h-7 w-[60px] items-center rounded-full border px-0.5 text-[10px] font-bold transition ${
+                disabled={savingSync}
+                onClick={handleToggleSyncEnabled}
+                className={`relative inline-flex h-7 w-[60px] items-center rounded-full border px-0.5 text-[10px] font-bold transition disabled:opacity-60 ${
                   syncConfig.enabled
                     ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200"
                     : "border-zinc-700 bg-zinc-900 text-zinc-400"
@@ -606,6 +748,9 @@ export function AdminShoppingManager({
                 </span>
               </button>
             </label>
+            <p className="text-[11px] text-zinc-500">
+              스위치를 누르면 즉시 저장됩니다. OFF 시 자동 수집이 중단되고 수동 등록 상품만 유지됩니다.
+            </p>
 
             <div className="flex items-center justify-between gap-3 pt-1 text-xs text-zinc-300">
               <span>카테고리당 수집 개수</span>
@@ -674,11 +819,152 @@ export function AdminShoppingManager({
         </div>
       </div>
 
-      {/* 3. Add Product by URL */}
+      {/* 3. Manual Affiliate Link Registration (AliExpress / Coupang) */}
+      <form
+        onSubmit={handleSaveManualProduct}
+        className="space-y-4 rounded-3xl border border-orange-500/25 bg-zinc-900/40 p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-white">
+            <Plus className="h-4 w-4 text-orange-400" />
+            수동 제휴링크 직접 등록 (알리익스프레스 · 쿠팡)
+          </div>
+          <div className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setManualPlatform("aliexpress")}
+              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                manualPlatform === "aliexpress"
+                  ? "bg-orange-500/20 text-orange-300"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              알리익스프레스
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualPlatform("coupang")}
+              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                manualPlatform === "coupang"
+                  ? "bg-sky-500/20 text-sky-300"
+                  : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              쿠팡
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[110px_1fr]">
+          <div className="aspect-square overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+            {manualImageUrl ? (
+              <img
+                src={manualImageUrl}
+                alt={manualTitle || "미리보기"}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-600">
+                이미지 미리보기
+              </div>
+            )}
+          </div>
+          <div className="space-y-2.5">
+            <input
+              type="url"
+              value={manualAffiliateUrl}
+              onChange={(e) => setManualAffiliateUrl(e.target.value)}
+              required
+              placeholder={
+                manualPlatform === "aliexpress"
+                  ? "제휴 링크 * (예: https://s.click.aliexpress.com/e/...)"
+                  : "제휴 링크 * (예: https://link.coupang.com/a/...)"
+              }
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
+            />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={manualTitle}
+                onChange={(e) => setManualTitle(e.target.value)}
+                required
+                placeholder="상품명 *"
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
+              />
+              <input
+                type="number"
+                value={manualPrice}
+                onChange={(e) => setManualPrice(e.target.value)}
+                min={0}
+                placeholder="가격 (원, 비우면 '가격 확인')"
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
+              />
+            </div>
+            <input
+              type="url"
+              value={manualImageUrl}
+              onChange={(e) => setManualImageUrl(e.target.value)}
+              placeholder="이미지 URL (선택, https://...)"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-white outline-none focus:border-orange-500"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-zinc-300">
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={manualCategoryId}
+                  onChange={(e) => setManualCategoryId(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={manualIsDeal}
+                    onChange={(e) => setManualIsDeal(e.target.checked)}
+                  />
+                  특가
+                </label>
+                {manualPlatform === "coupang" && (
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={manualIsRocket}
+                      onChange={(e) => setManualIsRocket(e.target.checked)}
+                    />
+                    로켓배송
+                  </label>
+                )}
+                <label className="inline-flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={manualIsPinned}
+                    onChange={(e) => setManualIsPinned(e.target.checked)}
+                  />
+                  상단 고정
+                </label>
+              </div>
+              <button
+                type="submit"
+                disabled={savingManual || !manualCategoryId}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-orange-500 disabled:opacity-50"
+              >
+                {savingManual && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                수동 상품 등록
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      {/* 4. Add Product by URL (Coupang API) */}
       <div className="space-y-4 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
         <div className="flex items-center gap-2 text-sm font-bold text-white">
           <Link2 className="h-4 w-4 text-sky-400" />
-          URL로 상품 개별 추가 (이미지 · 제품명 · 가격 자동 조회)
+          쿠팡 URL로 상품 개별 추가 (이미지 · 제품명 · 가격 자동 조회)
         </div>
         <form onSubmit={handleParseUrl} className="flex flex-wrap gap-2">
           <input
@@ -1022,17 +1308,21 @@ export function AdminShoppingManager({
 
       {/* 5. Registered Products */}
       <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-bold text-white">등록된 상품 ({products.length}개)</div>
+          <span className="text-[11px] text-zinc-400">
+            노출 순서: 상단 고정 우선 → 순서 번호(오름차순) → 특가 → 최신순
+          </span>
         </div>
         {products.length === 0 ? (
           <div className="py-10 text-center text-xs text-zinc-500">등록된 상품이 없습니다.</div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-zinc-800/80">
-            <table className="w-full min-w-[740px] text-left text-xs">
+            <table className="w-full min-w-[820px] text-left text-xs">
               <thead className="border-b border-zinc-800 bg-zinc-950/80 text-zinc-400">
                 <tr>
-                  <th className="px-3 py-2.5">상품</th>
+                  <th className="w-[116px] px-3 py-2.5 text-center">노출 순서</th>
+                  <th className="px-3 py-2.5">플랫폼 / 상품</th>
                   <th className="px-3 py-2.5">카테고리</th>
                   <th className="px-3 py-2.5 text-right">가격</th>
                   <th className="px-3 py-2.5 text-right">클릭</th>
@@ -1041,8 +1331,48 @@ export function AdminShoppingManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/60 bg-zinc-950/30">
-                {products.map((p) => (
+                {products.map((p, idx) => (
                   <tr key={p.id} className="hover:bg-zinc-900/50">
+                    <td className="whitespace-nowrap px-2 py-2.5 text-center">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={reordering || idx === 0}
+                          onClick={() => handleMoveProduct(idx, -1)}
+                          title="위로 이동"
+                          className="rounded border border-zinc-800 p-1 text-zinc-400 hover:border-zinc-600 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={reordering || idx === products.length - 1}
+                          onClick={() => handleMoveProduct(idx, 1)}
+                          title="아래로 이동"
+                          className="rounded border border-zinc-800 p-1 text-zinc-400 hover:border-zinc-600 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <input
+                          key={`${p.id}-${p.sortOrder}`}
+                          type="number"
+                          defaultValue={p.sortOrder}
+                          onBlur={(e) => {
+                            const val = Number(e.target.value);
+                            if (Number.isFinite(val) && Math.round(val) !== p.sortOrder) {
+                              void handleUpdateSortOrder(p.id, val);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              (e.target as HTMLInputElement).blur();
+                            }
+                          }}
+                          title="직접 순서 번호 입력 (작을수록 먼저 노출)"
+                          className="w-11 rounded border border-zinc-800 bg-zinc-900 px-1 py-0.5 text-center text-[11px] text-zinc-200 outline-none focus:border-rose-500"
+                        />
+                      </div>
+                    </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2.5">
                         {p.imageUrl ? (
@@ -1054,14 +1384,25 @@ export function AdminShoppingManager({
                         ) : (
                           <div className="h-10 w-10 shrink-0 rounded-lg bg-zinc-800" />
                         )}
-                        <a
-                          href={p.affiliateUrl}
-                          target="_blank"
-                          rel="nofollow sponsored noopener noreferrer"
-                          className="line-clamp-2 max-w-[260px] text-zinc-100 hover:text-rose-300"
-                        >
-                          {p.title}
-                        </a>
+                        <div className="min-w-0">
+                          <span
+                            className={`mb-0.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              p.platform === "aliexpress"
+                                ? "bg-orange-500/20 text-orange-300"
+                                : "bg-sky-500/15 text-sky-300"
+                            }`}
+                          >
+                            {p.platform === "aliexpress" ? "알리" : "쿠팡"}
+                          </span>
+                          <a
+                            href={p.affiliateUrl}
+                            target="_blank"
+                            rel="nofollow sponsored noopener noreferrer"
+                            className="line-clamp-2 max-w-[260px] text-zinc-100 hover:text-rose-300"
+                          >
+                            {p.title}
+                          </a>
+                        </div>
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-zinc-400">
