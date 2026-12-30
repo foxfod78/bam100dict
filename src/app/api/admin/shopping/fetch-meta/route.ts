@@ -46,14 +46,32 @@ function normalizeUrl(raw: string): string {
   return s;
 }
 
+function isBlockedTitle(title: string): boolean {
+  const lower = title.toLowerCase().trim();
+  if (!lower) return false;
+  return (
+    lower === "access denied" ||
+    lower.includes("access denied") ||
+    lower.includes("403 forbidden") ||
+    lower.includes("just a moment") ||
+    lower.includes("attention required") ||
+    lower.includes("robot check") ||
+    lower.includes("captcha") ||
+    lower.includes("security verification") ||
+    lower.includes("차단") ||
+    lower.includes("접근이 거부")
+  );
+}
+
 function cleanTitle(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(/\s*[-|:]\s*AliExpress.*$/i, "")
     .replace(/\s*[-|:]\s*알리익스프레스.*$/i, "")
     .replace(/\s*[-|:]\s*쿠팡!?\s*$/i, "")
     .replace(/\s*[-|:]\s*Coupang\s*$/i, "")
     .replace(/^\d+[\d,]*원\s*/, "")
     .trim();
+  return isBlockedTitle(cleaned) ? "" : cleaned;
 }
 
 function parsePriceNumber(raw: string): number {
@@ -238,9 +256,10 @@ export async function POST(req: Request) {
     const rawTitle =
       extractMetaTag(html, ["og:title", "twitter:title"]) ||
       decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "");
+    const wasBlocked = isBlockedTitle(rawTitle);
     const title = cleanTitle(rawTitle);
-    const imageUrl = extractImageFromHtml(html);
-    const price = extractPriceFromHtml(html, platform);
+    const imageUrl = wasBlocked ? "" : extractImageFromHtml(html);
+    const price = wasBlocked ? 0 : extractPriceFromHtml(html, platform);
     const externalProductId =
       platform === "aliexpress"
         ? extractAliProductId(finalUrl) || extractAliProductId(rawUrl)
@@ -251,6 +270,14 @@ export async function POST(req: Request) {
     if (!imageUrl) warnings.push("이미지");
     if (!price) warnings.push("가격");
 
+    const fetchWarning = wasBlocked
+      ? platform === "coupang"
+        ? "쿠팡이 서버의 직접 접속을 차단(Access Denied)했습니다. 아래 '키워드 검색으로 상품 일괄 추가(쿠팡 공식 API)'를 사용하거나, 상품명·이미지·가격을 직접 입력해주세요."
+        : "쇼핑몰이 서버의 직접 접속을 차단했습니다. 상품명·이미지·가격을 직접 입력해주세요."
+      : warnings.length > 0
+        ? `자동으로 가져오지 못한 항목(${warnings.join(", ")})은 직접 입력하거나 수정해주세요. (쇼핑몰 봇 차단 시 일부 항목이 비어 있을 수 있습니다.)`
+        : "";
+
     return NextResponse.json({
       ok: true,
       platform,
@@ -260,10 +287,7 @@ export async function POST(req: Request) {
       title,
       imageUrl,
       price,
-      fetchWarning:
-        warnings.length > 0
-          ? `자동으로 가져오지 못한 항목(${warnings.join(", ")})은 직접 입력하거나 수정해주세요. (쇼핑몰 봇 차단 시 일부 항목이 비어 있을 수 있습니다.)`
-          : "",
+      fetchWarning,
     });
   } catch (error) {
     console.error("Fetch tracking link meta error:", error);
