@@ -1481,7 +1481,27 @@ export function AdminShoppingManager({
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-zinc-400">
-                      {p.categoryName}
+                      <select
+                        value={p.categoryId}
+                        onChange={async (e) => {
+                          const nextCategoryId = e.target.value;
+                          if (nextCategoryId === p.categoryId) return;
+                          await handlePatchProduct(p.id, { categoryId: nextCategoryId });
+                          const nextCat = categories.find((c) => c.id === nextCategoryId);
+                          setNotice({
+                            type: "ok",
+                            text: `'${p.title.slice(0, 20)}${p.title.length > 20 ? "..." : ""}' 카테고리가 '${nextCat?.name ?? ""}'(으)로 변경되었습니다.`,
+                          });
+                        }}
+                        aria-label={`${p.title} 카테고리 변경`}
+                        className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200 outline-none focus:border-rose-500"
+                      >
+                        {categories.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-white">
                       {p.price > 0 ? `${p.price.toLocaleString()}원` : "-"}
