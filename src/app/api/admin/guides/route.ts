@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
 import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
+import {
+  getGuidePostCategoryIdMap,
+  listGuideCategories,
+  setGuidePostCategory,
+} from "@/lib/guide-categories";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -10,34 +15,48 @@ export async function GET() {
     return NextResponse.json({ error: "관리자 권한이 필요합니다." }, { status: 403 });
   }
 
-  const guides = await prisma.guidePost.findMany({
-    orderBy: [{ isPinned: "desc" }, { seqNo: "desc" }],
-    include: {
-      author: {
-        select: { id: true, nickname: true, level: true, titleName: true },
+  const [guides, categories, categoryMap] = await Promise.all([
+    prisma.guidePost.findMany({
+      orderBy: [{ isPinned: "desc" }, { seqNo: "desc" }],
+      include: {
+        author: {
+          select: { id: true, nickname: true, level: true, titleName: true },
+        },
+        _count: {
+          select: { comments: true },
+        },
       },
-      _count: {
-        select: { comments: true },
-      },
-    },
-  });
+    }),
+    listGuideCategories({ onlyActive: false }),
+    getGuidePostCategoryIdMap(),
+  ]);
+
+  const catById = new Map(categories.map((c) => [c.id, c]));
 
   return NextResponse.json({
-    guides: guides.map((g) => ({
-      id: g.id,
-      seqNo: g.seqNo,
-      title: g.title,
-      content: g.content,
-      imageUrl: g.imageUrl,
-      isPinned: g.isPinned,
-      isVisible: g.isVisible,
-      likeCount: g.likeCount,
-      viewCount: g.viewCount,
-      commentCount: g._count.comments,
-      createdAt: g.createdAt,
-      updatedAt: g.updatedAt,
-      author: g.author,
-    })),
+    categories,
+    guides: guides.map((g) => {
+      const catId = categoryMap.get(g.id) ?? null;
+      const cat = catId ? catById.get(catId) : null;
+      return {
+        id: g.id,
+        seqNo: g.seqNo,
+        title: g.title,
+        content: g.content,
+        imageUrl: g.imageUrl,
+        categoryId: catId,
+        categoryName: cat?.name ?? null,
+        categorySlug: cat?.slug ?? null,
+        isPinned: g.isPinned,
+        isVisible: g.isVisible,
+        likeCount: g.likeCount,
+        viewCount: g.viewCount,
+        commentCount: g._count.comments,
+        createdAt: g.createdAt,
+        updatedAt: g.updatedAt,
+        author: g.author,
+      };
+    }),
   });
 }
 
@@ -74,6 +93,10 @@ export async function POST(req: Request) {
         authorId: user.id,
       },
     });
+
+    if (typeof body.categoryId === "string") {
+      await setGuidePostCategory(post.id, body.categoryId.trim() || null);
+    }
 
     return NextResponse.json({ guide: post }, { status: 201 });
   } catch (error) {

@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  getGuidePostCategoryIdMap,
+  getGuidePostIdsByCategoryId,
+  listGuideCategories,
+} from "@/lib/guide-categories";
 import { GuideBoardClient } from "@/components/GuideBoardClient";
 
 export const dynamic = "force-dynamic";
@@ -15,15 +20,29 @@ const PAGE_SIZE = 20;
 export default async function GuidesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; cat?: string }>;
 }) {
-  const { q = "", page: pageParam = "1" } = await searchParams;
+  const { q = "", page: pageParam = "1", cat = "all" } = await searchParams;
   const trimmedQ = q.trim();
   const page = Math.max(1, Number(pageParam) || 1);
-  const user = await getCurrentUser();
+  const activeCatSlug = cat.trim() || "all";
+  const [user, categories, categoryMap, totalVisibleAll] = await Promise.all([
+    getCurrentUser(),
+    listGuideCategories({ onlyActive: true, onlyVisibleCounts: true }),
+    getGuidePostCategoryIdMap(),
+    prisma.guidePost.count({ where: { isVisible: true } }),
+  ]);
+
+  const selectedCategory =
+    activeCatSlug !== "all" ? categories.find((c) => c.slug === activeCatSlug) ?? null : null;
+
+  const filteredIds = selectedCategory
+    ? await getGuidePostIdsByCategoryId(selectedCategory.id)
+    : null;
 
   const where = {
     isVisible: true,
+    ...(filteredIds !== null ? { id: { in: filteredIds } } : {}),
     ...(trimmedQ
       ? {
           OR: [
@@ -67,23 +86,33 @@ export default async function GuidesPage({
     prisma.guidePost.count({ where }),
   ]);
 
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const canWrite = Boolean(user && (user.level >= 10 || user.role === "ADMIN"));
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <GuideBoardClient
-        initialPosts={posts.map((p) => ({
-          id: p.id,
-          seqNo: p.seqNo,
-          title: p.title,
-          imageUrl: p.imageUrl,
-          isPinned: p.isPinned,
-          likeCount: p.likeCount,
-          viewCount: p.viewCount,
-          commentCount: p._count.comments,
-          createdAt: p.createdAt.toISOString(),
-          author: p.author,
-        }))}
+        initialPosts={posts.map((p) => {
+          const catId = categoryMap.get(p.id) ?? null;
+          const catInfo = catId ? catById.get(catId) : null;
+          return {
+            id: p.id,
+            seqNo: p.seqNo,
+            title: p.title,
+            imageUrl: p.imageUrl,
+            categoryName: catInfo?.name ?? null,
+            categorySlug: catInfo?.slug ?? null,
+            isPinned: p.isPinned,
+            likeCount: p.likeCount,
+            viewCount: p.viewCount,
+            commentCount: p._count.comments,
+            createdAt: p.createdAt.toISOString(),
+            author: p.author,
+          };
+        })}
+        categories={categories}
+        totalAllCount={totalVisibleAll}
+        initialCategorySlug={selectedCategory ? selectedCategory.slug : "all"}
         initialTotal={total}
         initialPage={page}
         initialQuery={trimmedQ}

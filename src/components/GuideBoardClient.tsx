@@ -15,11 +15,15 @@ import {
   Search,
 } from "lucide-react";
 
+import type { GuideCategoryRow } from "@/lib/guide-categories";
+
 export interface GuideListItem {
   id: string;
   seqNo: number;
   title: string;
   imageUrl: string | null;
+  categoryName: string | null;
+  categorySlug: string | null;
   isPinned: boolean;
   likeCount: number;
   viewCount: number;
@@ -35,6 +39,9 @@ export interface GuideListItem {
 
 export function GuideBoardClient({
   initialPosts,
+  categories,
+  totalAllCount,
+  initialCategorySlug,
   initialTotal,
   initialPage,
   initialQuery,
@@ -44,6 +51,9 @@ export function GuideBoardClient({
   isLoggedIn,
 }: {
   initialPosts: GuideListItem[];
+  categories: GuideCategoryRow[];
+  totalAllCount: number;
+  initialCategorySlug: string;
   initialTotal: number;
   initialPage: number;
   initialQuery: string;
@@ -56,11 +66,21 @@ export function GuideBoardClient({
   const [query, setQuery] = useState(initialQuery);
   const totalPages = Math.max(1, Math.ceil(initialTotal / pageSize));
 
+  function buildGuidesUrl(opts: { cat?: string; q?: string; page?: number }) {
+    const params = new URLSearchParams();
+    const cat = opts.cat ?? initialCategorySlug;
+    const q = (opts.q ?? initialQuery).trim();
+    const p = opts.page ?? 1;
+    if (cat && cat !== "all") params.set("cat", cat);
+    if (q) params.set("q", q);
+    if (p > 1) params.set("page", String(p));
+    const qs = params.toString();
+    return qs ? `/guides?${qs}` : "/guides";
+  }
+
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = query.trim();
-    const url = trimmed ? `/guides?q=${encodeURIComponent(trimmed)}` : "/guides";
-    router.push(url);
+    router.push(buildGuidesUrl({ q: query, page: 1 }));
   }
 
   return (
@@ -116,6 +136,37 @@ export function GuideBoardClient({
         </button>
       </form>
 
+      {categories.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={buildGuidesUrl({ cat: "all", q: query, page: 1 })}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              initialCategorySlug === "all"
+                ? "border-rose-500 bg-rose-600 text-white"
+                : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-600 hover:text-white"
+            }`}
+          >
+            전체 <span className="ml-1 opacity-75">{totalAllCount}</span>
+          </Link>
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={buildGuidesUrl({ cat: cat.slug, q: query, page: 1 })}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                initialCategorySlug === cat.slug
+                  ? "border-rose-500 bg-rose-600 text-white"
+                  : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-600 hover:text-white"
+              }`}
+            >
+              {cat.name}{" "}
+              {cat.postCount !== undefined && (
+                <span className="ml-1 opacity-75">{cat.postCount}</span>
+              )}
+            </Link>
+          ))}
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-3xl border border-zinc-800/80 bg-zinc-900/40">
         <div className="hidden grid-cols-12 border-b border-zinc-800/80 bg-zinc-950/60 px-5 py-3 text-xs font-semibold text-zinc-400 md:grid">
           <div className="col-span-1 text-center">번호</div>
@@ -157,6 +208,11 @@ export function GuideBoardClient({
                       )}
                     </div>
                     <div className="col-span-6 flex items-center gap-2 pr-3">
+                      {post.categoryName && (
+                        <span className="shrink-0 rounded-md border border-purple-500/25 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
+                          {post.categoryName}
+                        </span>
+                      )}
                       <span
                         className={`truncate font-medium ${
                           post.isPinned ? "text-amber-100" : "text-zinc-100"
@@ -196,6 +252,11 @@ export function GuideBoardClient({
                         </span>
                       ) : (
                         <span className="text-[11px] font-medium text-zinc-500">#{post.seqNo}</span>
+                      )}
+                      {post.categoryName && (
+                        <span className="shrink-0 rounded-md border border-purple-500/25 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-300">
+                          {post.categoryName}
+                        </span>
                       )}
                       <span
                         className={`flex-1 truncate text-sm font-semibold ${
@@ -237,9 +298,7 @@ export function GuideBoardClient({
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-2">
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-            const href = initialQuery
-              ? `/guides?q=${encodeURIComponent(initialQuery)}&page=${p}`
-              : `/guides?page=${p}`;
+            const href = buildGuidesUrl({ page: p });
             return (
               <Link
                 key={p}

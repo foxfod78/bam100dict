@@ -16,12 +16,17 @@ import {
   X,
 } from "lucide-react";
 
+import type { GuideCategoryRow } from "@/lib/guide-categories";
+
 export interface AdminGuideItem {
   id: string;
   seqNo: number;
   title: string;
   content: string;
   imageUrl: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  categorySlug: string | null;
   isPinned: boolean;
   isVisible: boolean;
   likeCount: number;
@@ -36,16 +41,30 @@ export interface AdminGuideItem {
   };
 }
 
-export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuideItem[] }) {
+export function AdminGuideManager({
+  initialGuides,
+  initialCategories,
+}: {
+  initialGuides: AdminGuideItem[];
+  initialCategories: GuideCategoryRow[];
+}) {
   const router = useRouter();
   const [guides, setGuides] = useState<AdminGuideItem[]>(initialGuides);
+  const [categories, setCategories] = useState<GuideCategoryRow[]>(initialCategories);
   const [q, setQ] = useState("");
   const [visFilter, setVisFilter] = useState<"ALL" | "VISIBLE" | "HIDDEN">("ALL");
+  const [catFilter, setCatFilter] = useState<string>("ALL");
+
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatSlug, setNewCatSlug] = useState("");
+  const [catNotice, setCatNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [savingCat, setSavingCat] = useState(false);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [categoryId, setCategoryId] = useState<string>("");
   const [imageUrl, setImageUrl] = useState("");
   const [isPinned, setIsPinned] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
@@ -56,6 +75,8 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
   const filtered = guides.filter((g) => {
     if (visFilter === "VISIBLE" && !g.isVisible) return false;
     if (visFilter === "HIDDEN" && g.isVisible) return false;
+    if (catFilter === "UNCAT" && g.categoryId) return false;
+    if (catFilter !== "ALL" && catFilter !== "UNCAT" && g.categoryId !== catFilter) return false;
     if (q.trim()) {
       const kw = q.trim().toLowerCase();
       if (
@@ -74,7 +95,76 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
     if (res.ok) {
       const data = await res.json();
       setGuides(data.guides);
+      if (Array.isArray(data.categories)) setCategories(data.categories);
       router.refresh();
+    }
+  }
+
+  async function handleAddCategory(e: React.FormEvent) {
+    e.preventDefault();
+    setCatNotice(null);
+    setSavingCat(true);
+    try {
+      const res = await fetch("/api/admin/guides/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newCatName.trim(),
+          slug: newCatSlug.trim(),
+          sortOrder: categories.length + 1,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatNotice({ type: "err", text: data.error || "카테고리 추가 실패" });
+        return;
+      }
+      setCategories(data.categories);
+      setNewCatName("");
+      setNewCatSlug("");
+      setCatNotice({ type: "ok", text: "카테고리가 추가되었습니다." });
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  async function handleToggleCategoryActive(cat: GuideCategoryRow) {
+    const res = await fetch("/api/admin/guides/categories", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: cat.id, isActive: !cat.isActive }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setCategories(data.categories);
+    }
+  }
+
+  async function handleDeleteCategory(cat: GuideCategoryRow) {
+    const countMsg = cat.postCount ? ` (소속 글 ${cat.postCount}개는 '미분류'로 유지됩니다.)` : "";
+    if (!confirm(`'${cat.name}' 카테고리를 삭제하시겠습니까?${countMsg}`)) return;
+    setCatNotice(null);
+    const res = await fetch(`/api/admin/guides/categories?id=${encodeURIComponent(cat.id)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setCatNotice({ type: "err", text: data.error || "카테고리 삭제 실패" });
+      return;
+    }
+    setCategories(data.categories);
+    setCatNotice({ type: "ok", text: `'${cat.name}' 카테고리가 삭제되었습니다.` });
+    await reloadGuides();
+  }
+
+  async function handleQuickCategoryChange(item: AdminGuideItem, nextCatId: string) {
+    const res = await fetch(`/api/admin/guides/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ categoryId: nextCatId || null }),
+    });
+    if (res.ok) {
+      await reloadGuides();
     }
   }
 
@@ -82,6 +172,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
     setEditingId(null);
     setTitle("");
     setContent("");
+    setCategoryId(categories[0]?.id || "");
     setImageUrl("");
     setIsPinned(false);
     setIsVisible(true);
@@ -93,6 +184,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
     setEditingId(item.id);
     setTitle(item.title);
     setContent(item.content);
+    setCategoryId(item.categoryId || "");
     setImageUrl(item.imageUrl || "");
     setIsPinned(item.isPinned);
     setIsVisible(item.isVisible);
@@ -135,6 +227,7 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
         body: JSON.stringify({
           title,
           content,
+          categoryId: categoryId || null,
           imageUrl: imageUrl || null,
           isPinned,
           isVisible,
@@ -195,6 +288,84 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
         </button>
       </div>
 
+      {/* Category Manager Card */}
+      <div className="space-y-3 rounded-3xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-bold text-white">
+            칼럼 카테고리 관리 ({categories.length}개)
+          </div>
+          <span className="text-[11px] text-zinc-500">
+            클릭: 노출 ON/OFF · slug 미입력 시 자동 생성
+          </span>
+        </div>
+
+        {catNotice && (
+          <div
+            className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+              catNotice.type === "ok"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+            }`}
+          >
+            {catNotice.text}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {categories.map((cat) => (
+            <div
+              key={cat.id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/70 py-1 pl-2.5 pr-1.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => handleToggleCategoryActive(cat)}
+                className={`font-semibold transition ${
+                  cat.isActive ? "text-emerald-300" : "text-zinc-500 line-through"
+                }`}
+              >
+                {cat.name}
+              </button>
+              <span className="text-[10px] text-zinc-500">{cat.postCount ?? 0}</span>
+              <button
+                type="button"
+                onClick={() => handleDeleteCategory(cat)}
+                title="카테고리 삭제"
+                className="rounded-full p-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-rose-400"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleAddCategory} className="flex flex-wrap gap-2 pt-1">
+          <input
+            type="text"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            required
+            placeholder="새 카테고리명 *"
+            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
+          />
+          <input
+            type="text"
+            value={newCatSlug}
+            onChange={(e) => setNewCatSlug(e.target.value)}
+            placeholder="영문 slug (선택)"
+            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-white"
+          />
+          <button
+            type="submit"
+            disabled={savingCat}
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {savingCat ? "추가 중..." : "추가"}
+          </button>
+        </form>
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[200px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -206,6 +377,19 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
             className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-rose-500"
           />
         </div>
+        <select
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-200"
+        >
+          <option value="ALL">전체 카테고리</option>
+          {categories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {cat.name} ({cat.postCount ?? 0})
+            </option>
+          ))}
+          <option value="UNCAT">미분류</option>
+        </select>
         <select
           value={visFilter}
           onChange={(e) => setVisFilter(e.target.value as "ALL" | "VISIBLE" | "HIDDEN")}
@@ -234,14 +418,28 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
               <X className="h-4 w-4" />
             </button>
           </div>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="제목"
-            required
-            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-rose-500"
-          />
+          <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="제목"
+              required
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white outline-none focus:border-rose-500"
+            />
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-xs text-white outline-none focus:border-rose-500"
+            >
+              <option value="">미분류</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -371,6 +569,19 @@ export function AdminGuideManager({ initialGuides }: { initialGuides: AdminGuide
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    value={item.categoryId || ""}
+                    onChange={(e) => handleQuickCategoryChange(item, e.target.value)}
+                    aria-label={`${item.title} 카테고리 변경`}
+                    className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] text-zinc-200 outline-none focus:border-rose-500"
+                  >
+                    <option value="">미분류</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     onClick={() => handleTogglePinned(item)}

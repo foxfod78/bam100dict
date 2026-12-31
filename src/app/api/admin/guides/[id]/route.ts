@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { containsHtmlTag, normalizePlainText } from "@/lib/story";
 import { sanitizeGuideHtml, stripHtmlToText } from "@/lib/html";
+import { setGuidePostCategory } from "@/lib/guide-categories";
 
 export async function PATCH(
   req: Request,
@@ -46,10 +47,22 @@ export async function PATCH(
       data.content = content;
     }
 
-    const updated = await prisma.guidePost.update({
-      where: { id },
-      data,
-    });
+    const hasContentFields = Object.keys(data).length > 0;
+    const updated = hasContentFields
+      ? await prisma.guidePost.update({ where: { id }, data })
+      : await prisma.guidePost.findUnique({ where: { id } });
+
+    if (!updated) {
+      return NextResponse.json({ error: "게시글을 찾을 수 없습니다." }, { status: 404 });
+    }
+
+    if (body.categoryId !== undefined) {
+      const nextCatId =
+        typeof body.categoryId === "string" && body.categoryId.trim()
+          ? body.categoryId.trim()
+          : null;
+      await setGuidePostCategory(id, nextCatId);
+    }
 
     return NextResponse.json({ guide: updated });
   } catch (error) {
